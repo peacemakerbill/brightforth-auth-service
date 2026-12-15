@@ -1,0 +1,33 @@
+server:
+  port: ${SERVER_PORT:9101}
+
+spring:
+  application:
+    name: brightforth-auth-service
+  config:
+    import: "optional:file:.env[.properties]"
+  mongodb:
+    uri: ${MONGODB_URI:mongodb://localhost:27027/brightforth_auth?replicaSet=rs0&directConnection=true}
+  data:
+    mongodb:
+      auto-index-creation: true
+  web:
+    error:
+      include-message: never
+      include-stacktrace: never
+
+jwt:
+  secret: ${JWT_SECRET}
+
+internal:
+  api-key: ${INTERNAL_API_KEY}
+
+app:
+  allowed-origins: ${ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*}
+
+kyc:
+  hash-pepper: ${KYC_HASH_PEPPER}
+
+admin:
+  email: ${ADMIN_EMAIL:}
+  password: ${ADMIN_PASSWORD:}
