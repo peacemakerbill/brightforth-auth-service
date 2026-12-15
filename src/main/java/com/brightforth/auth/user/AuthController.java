@@ -33,9 +33,24 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 public class AuthController {
-    public record Register(@NotBlank String name, @NotBlank @Email String email,
+    public record Register(@NotBlank @Size(max = 60) String firstName, @Size(max = 60) String middleName,
+                           @NotBlank @Size(max = 60) String lastName,
+                           @NotBlank @Email String email,
                            @NotBlank @Pattern(regexp = "\\+?\\d{9,15}", message = "must be a phone number") String phone,
-                           @NotBlank @Size(min = 10, max = 72) String password) {}
+                           @NotBlank @Size(min = 10, max = 72) String password,
+                           @NotBlank @Pattern(regexp = "[A-Z]{2}", message = "must be a country code") String country,
+                           @NotBlank @Size(max = 160) String address1, @Size(max = 160) String address2,
+                           @NotBlank @Size(max = 80) String city, @Size(max = 80) String region,
+                           @Size(max = 20) String postalCode,
+                           @Pattern(regexp = "|\\d{4}-\\d{2}-\\d{2}", message = "must look like 1998-07-24") String dateOfBirth) {}
+    public record Details(@NotBlank @Size(max = 60) String firstName, @Size(max = 60) String middleName,
+                          @NotBlank @Size(max = 60) String lastName,
+                          @NotBlank @Pattern(regexp = "\\+?\\d{9,15}", message = "must be a phone number") String phone,
+                          @NotBlank @Pattern(regexp = "[A-Z]{2}", message = "must be a country code") String country,
+                          @NotBlank @Size(max = 160) String address1, @Size(max = 160) String address2,
+                          @NotBlank @Size(max = 80) String city, @Size(max = 80) String region,
+                          @Size(max = 20) String postalCode,
+                          @Pattern(regexp = "|\\d{4}-\\d{2}-\\d{2}", message = "must look like 1998-07-24") String dateOfBirth) {}
     public record Login(@NotBlank String email, @NotBlank String password) {}
     public record Kyc(@NotBlank @Pattern(regexp = "NATIONAL_ID|PASSPORT|DRIVING_LICENCE") String idType,
                       @NotBlank String idNumber, @NotBlank String country,
@@ -57,7 +72,30 @@ public class AuthController {
     }
 
     @PostConstruct
-    void firstAdmin() {
+    void init() {
+        firstAdmin();
+        // Accounts created before usernames existed get one now.
+        for (User u : mongo.find(Query.query(Criteria.where("username").exists(false)), User.class)) {
+            if (u.firstName == null && u.name != null) {
+                String[] words = u.name.trim().split("\\s+");
+                u.firstName = words[0];
+                if (words.length > 1) u.lastName = words[words.length - 1];
+                if (words.length > 2) u.middleName = String.join(" ", java.util.Arrays.copyOfRange(words, 1, words.length - 1));
+            }
+            u.username = newUsername(u);
+            mongo.save(u);
+        }
+    }
+
+    private String newUsername(User u) {
+        for (int i = 0; i < 20; i++) {
+            String candidate = Usernames.generate(u.firstName, u.middleName, u.lastName);
+            if (!mongo.exists(Query.query(Criteria.where("username").is(candidate)), User.class)) return candidate;
+        }
+        throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Could not create a username, try again");
+    }
+
+    private void firstAdmin() {
         if (adminEmail.isBlank() || adminPassword.isBlank()) return;
         if (mongo.exists(Query.query(Criteria.where("role").is("ADMIN")), User.class)) return;
         User u = new User();
@@ -69,9 +107,65 @@ public class AuthController {
     @PostMapping("/api/v1/auth/register")
     public Map<String, Object> register(@Valid @RequestBody Register req) {
         User u = new User();
-        u.name = req.name(); u.email = req.email().toLowerCase(Locale.ROOT); u.phone = req.phone();
+        u.email = req.email().toLowerCase(Locale.ROOT); u.phone = req.phone();
+        if (mongo.exists(Query.query(Criteria.where("email").is(u.email)), User.class)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "That email is already registered");
+        }
+        if (mongo.exists(Query.query(Criteria.where("phone").is(u.phone)), User.class)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "That phone number is already registered");
+        }
+        apply(u, req.firstName(), req.middleName(), req.lastName(), req.country(), req.address1(),
+                req.address2(), req.city(), req.region(), req.postalCode(), req.dateOfBirth());
+        u.username = newUsername(u);
         u.passwordHash = bcrypt.encode(req.password());
         return session(mongo.insert(u));
+    }
+
+    @PutMapping("/api/v1/auth/me")
+    public Map<String, Object> update(Principal me, @Valid @RequestBody Details req) {
+        User u = load(me.getName());
+        boolean namesLocked = "VERIFIED".equals(u.kycStatus) || "PENDING".equals(u.kycStatus);
+        if (namesLocked && !"ADMIN".equals(u.role)
+                && !(same(u.firstName, req.firstName()) && same(u.middleName, req.middleName())
+                     && same(u.lastName, req.lastName()) && same(u.dateOfBirth, req.dateOfBirth()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Your name and date of birth are locked while your identity is under review or verified");
+        }
+        if (!req.phone().equals(u.phone)
+                && mongo.exists(Query.query(Criteria.where("phone").is(req.phone())), User.class)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "That phone number is already registered");
+        }
+        u.phone = req.phone();
+        apply(u, req.firstName(), req.middleName(), req.lastName(), req.country(), req.address1(),
+                req.address2(), req.city(), req.region(), req.postalCode(), req.dateOfBirth());
+        return view(mongo.save(u));
+    }
+
+    private void apply(User u, String first, String middle, String last, String country, String address1,
+                       String address2, String city, String region, String postalCode, String dateOfBirth) {
+        u.firstName = trim(first); u.middleName = trim(middle); u.lastName = trim(last);
+        u.name = java.util.stream.Stream.of(u.firstName, u.middleName, u.lastName)
+                .filter(s -> s != null).collect(java.util.stream.Collectors.joining(" "));
+        u.country = country; u.address1 = trim(address1); u.address2 = trim(address2);
+        u.city = trim(city); u.region = trim(region); u.postalCode = trim(postalCode);
+        u.dateOfBirth = trim(dateOfBirth);
+        if (u.dateOfBirth != null) {
+            try {
+                if (java.time.LocalDate.parse(u.dateOfBirth).isAfter(java.time.LocalDate.now())) {
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Date of birth cannot be in the future");
+                }
+            } catch (java.time.format.DateTimeParseException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "That date of birth is not a real date");
+            }
+        }
+    }
+
+    private static String trim(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+
+    private static boolean same(String stored, String sent) {
+        return java.util.Objects.equals(trim(stored), trim(sent));
     }
 
     @PostMapping("/api/v1/auth/login")
@@ -146,7 +240,10 @@ public class AuthController {
 
     @GetMapping("/internal/users/{id}")
     public Map<String, Object> internalUser(@PathVariable String id) {
-        return view(load(id));
+        // Other services get only what they need. No address, phone or date of birth.
+        User u = load(id);
+        return Map.of("id", u.id, "name", u.name, "role", u.role,
+                "kycStatus", u.kycStatus, "sponsorStatus", u.sponsorStatus);
     }
 
     private User load(String id) {
@@ -160,8 +257,15 @@ public class AuthController {
     }
 
     private Map<String, Object> view(User u) {
-        return Map.of("id", u.id, "name", u.name, "email", u.email, "role", u.role,
-                "kycStatus", u.kycStatus, "sponsorStatus", u.sponsorStatus);
+        Map<String, Object> v = new java.util.LinkedHashMap<>();
+        v.put("id", u.id); v.put("name", u.name); v.put("username", u.username);
+        v.put("firstName", u.firstName); v.put("middleName", u.middleName); v.put("lastName", u.lastName);
+        v.put("email", u.email); v.put("phone", u.phone);
+        v.put("country", u.country); v.put("address1", u.address1); v.put("address2", u.address2);
+        v.put("city", u.city); v.put("region", u.region); v.put("postalCode", u.postalCode);
+        v.put("dateOfBirth", u.dateOfBirth);
+        v.put("role", u.role); v.put("kycStatus", u.kycStatus); v.put("sponsorStatus", u.sponsorStatus);
+        return v;
     }
 
     private Map<String, Object> session(User u) {

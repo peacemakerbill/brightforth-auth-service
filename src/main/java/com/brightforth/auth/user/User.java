@@ -11,6 +11,21 @@ public class User {
     @Indexed(unique = true) public String email;
     @Indexed(unique = true) public String phone;
     public String name;
+    public String firstName;
+    public String middleName;
+    public String lastName;
+    @Indexed(unique = true, sparse = true) public String username;
+    /** ISO 3166 alpha-2, for example KE */
+    public String country;
+    public String address1;
+    public String address2;
+    /** City or town */
+    public String city;
+    /** County, state or province */
+    public String region;
+    public String postalCode;
+    /** yyyy-MM-dd */
+    public String dateOfBirth;
     public String passwordHash;
     public String role = "USER";
     /** NONE, PENDING, VERIFIED, REJECTED */
