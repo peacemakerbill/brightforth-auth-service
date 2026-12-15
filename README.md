@@ -11,3 +11,9 @@ Part of [Brightforth](https://github.com/peacemakerbill/brightforth). Java 21, S
 3. `./mvnw spring-boot:run`
 
 Health check: `http://localhost:9101/health`
+
+## Console, Postman and deployment
+
+- **Console:** start the service and open http://localhost:9101/console
+- **Postman:** import `postman/Brightforth-Auth.postman_collection.json`
+- **Deploy:** see [`deploy/README.md`](deploy/README.md)

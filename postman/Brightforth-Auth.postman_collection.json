@@ -1,0 +1,299 @@
+{
+  "info": {
+    "name": "Brightforth Auth",
+    "description": "brightforth-auth-service. Set email and password in the collection variables, run Login, then call anything. Admin requests need an admin login. Keep internalApiKey in your local copy only.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:9101"
+    },
+    {
+      "key": "authUrl",
+      "value": "http://localhost:9101"
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "userId",
+      "value": ""
+    },
+    {
+      "key": "otherUserId",
+      "value": ""
+    },
+    {
+      "key": "postId",
+      "value": ""
+    },
+    {
+      "key": "conversationId",
+      "value": ""
+    },
+    {
+      "key": "meetingId",
+      "value": ""
+    },
+    {
+      "key": "campaignId",
+      "value": ""
+    },
+    {
+      "key": "depositId",
+      "value": ""
+    },
+    {
+      "key": "withdrawalId",
+      "value": ""
+    },
+    {
+      "key": "internalApiKey",
+      "value": ""
+    },
+    {
+      "key": "mpesaCallbackSecret",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Login (run this first)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{authUrl}}/api/v1/auth/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.response.code === 200) {",
+              "  const r = pm.response.json();",
+              "  pm.collectionVariables.set(\"token\", r.token);",
+              "  pm.collectionVariables.set(\"userId\", r.user.id);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/health",
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    },
+    {
+      "name": "Register",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/auth/register",
+        "auth": {
+          "type": "noauth"
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"firstName\": \"Jane\",\n  \"middleName\": \"\",\n  \"lastName\": \"Wanjiru\",\n  \"email\": \"jane@example.com\",\n  \"phone\": \"254712345678\",\n  \"password\": \"change-me-please\",\n  \"country\": \"KE\",\n  \"address1\": \"Kimathi Street\",\n  \"address2\": \"\",\n  \"city\": \"Nairobi\",\n  \"region\": \"Nairobi\",\n  \"postalCode\": \"00100\",\n  \"dateOfBirth\": \"1998-07-24\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "My profile",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/auth/me"
+      }
+    },
+    {
+      "name": "Update my details",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/auth/me",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"firstName\": \"Jane\",\n  \"middleName\": \"\",\n  \"lastName\": \"Wanjiru\",\n  \"phone\": \"254712345678\",\n  \"country\": \"KE\",\n  \"address1\": \"Moi Avenue\",\n  \"address2\": \"\",\n  \"city\": \"Nairobi\",\n  \"region\": \"Nairobi\",\n  \"postalCode\": \"00100\",\n  \"dateOfBirth\": \"1998-07-24\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Submit KYC",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/kyc",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"idType\": \"NATIONAL_ID\",\n  \"idNumber\": \"TEST-ONLY\",\n  \"country\": \"KE\",\n  \"documentUrl\": \"https://example.com/doc.jpg\",\n  \"selfieUrl\": \"https://example.com/selfie.jpg\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Apply to be a sponsor",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/sponsor-applications",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Admin: KYC queue",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/v1/admin/kyc"
+      }
+    },
+    {
+      "name": "Admin: decide KYC",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/admin/kyc/{{userId}}/decision",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"approve\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Admin: decide sponsor",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/v1/admin/sponsors/{{userId}}/decision",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"approve\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "Internal: user lookup",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-Internal-Api-Key",
+            "value": "{{internalApiKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/internal/users/{{userId}}",
+        "auth": {
+          "type": "noauth"
+        }
+      }
+    }
+  ]
+}

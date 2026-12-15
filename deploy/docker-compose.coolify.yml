@@ -1,0 +1,11 @@
+services:
+  brightforth-auth-service:
+    build:
+      context: ..
+    env_file:
+      - env/production.env
+    environment:
+      PORT: "9101"
+    expose:
+      - "9101"
+    restart: unless-stopped

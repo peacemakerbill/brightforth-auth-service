@@ -31,3 +31,6 @@ kyc:
 admin:
   email: ${ADMIN_EMAIL:}
   password: ${ADMIN_PASSWORD:}
+
+console:
+  enabled: ${CONSOLE_ENABLED:true}
