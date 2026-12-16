@@ -82,6 +82,11 @@ public class Otp {
                 .getDeletedCount() == 1;
     }
 
+    /** A password reset code by SMS. */
+    void text(String phone, String code) {
+        deliver("SMS", phone, "", "Your Brightforth password reset code is " + code + ". It works for 15 minutes. Do not share it.", code);
+    }
+
     /** A message without a code, such as a security alert. */
     void notice(User u, String subject, String text) {
         if (u.email != null) deliver("EMAIL", u.email, subject, text, null);

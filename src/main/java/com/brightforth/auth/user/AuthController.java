@@ -191,6 +191,7 @@ public class AuthController {
         u.passwordHash = bcrypt.encode(req.password());
         u.emailVerified = emailProved;
         u.activationRequired = !emailProved;
+        if (!emailProved) Passwords.check(req.password());
         User saved = mongo.insert(u);
         if (!emailProved) activation.send(saved);
         return session(saved);

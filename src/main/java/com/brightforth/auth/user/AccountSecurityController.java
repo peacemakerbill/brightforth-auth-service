@@ -22,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/auth/security")
 public class AccountSecurityController {
     public record Code(String code) {}
+    public record NewEmail(String newEmail, String code) {}
     public record Proof(String password, String code) {}
     public record Preferences(String otpChannel, Boolean loginCode) {}
 
@@ -123,6 +124,49 @@ public class AccountSecurityController {
         audit.record(u.id, "2fa.disable", u.id, http.getRemoteAddr());
         otp.notice(u, "Your authenticator app was removed", "Two-factor sign-in was just turned off on your Brightforth account. If this was not you, change your password now.");
         return Map.of("message", "Two-factor is off");
+    }
+
+    @GetMapping("/activity")
+    public List<Map<String, Object>> activity(Principal me) {
+        return audit.forUser(me.getName());
+    }
+
+    @PostMapping("/email/start")
+    public Map<String, String> emailStart(Principal me, @RequestBody NewEmail body,
+            @org.springframework.web.bind.annotation.RequestHeader(value = "X-Confirm-Token", required = false) String proof) {
+        User u = load(me);
+        String email = address(body);
+        confirm.require(u.id, proof);
+        if (email.equals(u.email)) throw bad("That is already your email address");
+        if (mongo.exists(Query.query(Criteria.where("email").is(email)), User.class)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "That email is already used by another account");
+        }
+        otp.send(to(u, email), "email-change", "EMAIL");
+        return Map.of("message", "We sent a code to " + email);
+    }
+
+    @PostMapping("/email/confirm")
+    public Map<String, String> emailConfirm(Principal me, @RequestBody NewEmail body, HttpServletRequest http) {
+        User u = load(me);
+        String email = address(body);
+        if (body.code() == null || !otp.redeem(to(u, email), "email-change", body.code().trim(), email)) throw bad("That code is wrong or has expired");
+        set(u, new Update().set("email", email).set("emailVerified", true));
+        audit.record(u.id, "email.change", u.id, http.getRemoteAddr());
+        otp.notice(u, "Your Brightforth email address was changed", "The email on your Brightforth account was changed to " + email + ". If this was not you, contact support now.");
+        return Map.of("message", "Your email address is now " + email);
+    }
+
+    private static String address(NewEmail body) {
+        String email = body.newEmail() == null ? "" : body.newEmail().trim().toLowerCase(java.util.Locale.ROOT);
+        if (!email.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) throw bad("Enter a valid email address");
+        return email;
+    }
+
+    private static User to(User u, String email) {
+        User t = new User();
+        t.id = u.id;
+        t.email = email;
+        return t;
     }
 
     @GetMapping("/sessions")

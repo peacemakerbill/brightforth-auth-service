@@ -69,6 +69,7 @@ public class SecondStep {
 
     /** Remembers the device. If the account has been used before, but never from this one, tells the owner. */
     void signedIn(User u, String userAgent, String ip) {
+        new Audit(mongo).record(u.id, "sign-in", u.id, ip);
         String agent = userAgent == null ? "unknown" : userAgent;
         String id = u.id + ":" + hash(agent);
         boolean known = mongo.exists(Query.query(Criteria.where("_id").is(id)), "known_devices");
