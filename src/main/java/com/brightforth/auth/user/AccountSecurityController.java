@@ -59,8 +59,11 @@ public class AccountSecurityController {
     }
 
     @PutMapping
-    public Map<String, String> preferences(Principal me, @RequestBody Preferences p) {
+    public Map<String, String> preferences(Principal me, @RequestBody Preferences p,
+            @org.springframework.web.bind.annotation.RequestHeader(value = "X-Confirm-Token", required = false) String proof) {
         User u = load(me);
+        boolean turningOff = Boolean.FALSE.equals(p.loginCode()) && u.loginCode;
+        if (turningOff) confirm.require(u.id, proof);
         Update up = new Update();
         if (p.otpChannel() != null) {
             if (p.otpChannel().isEmpty()) up.unset("otpChannel");
@@ -72,6 +75,7 @@ public class AccountSecurityController {
         }
         if (p.loginCode() != null) up.set("loginCode", p.loginCode());
         if (!up.getUpdateObject().isEmpty()) set(u, up);
+        if (turningOff) otp.notice(u, "OTP at sign-in was turned off", "Signing in to your Brightforth account with your password no longer asks for a one-time code. If this was not you, change your password now.");
         return Map.of("message", "Saved");
     }
 
@@ -104,6 +108,7 @@ public class AccountSecurityController {
         set(u, new Update().set("totpSecret", u.totpPending).set("totpEnabled", true).set("totpLastStep", step)
                 .set("backupCodes", hashed).unset("totpPending"));
         audit.record(u.id, "2fa.enable", u.id, http.getRemoteAddr());
+        otp.notice(u, "An authenticator app was added", "An authenticator app was just set up on your Brightforth account. If this was not you, change your password now.");
         return Map.of("backupCodes", plain);
     }
 
@@ -116,6 +121,7 @@ public class AccountSecurityController {
         ok.run();
         set(u, new Update().set("totpEnabled", false).unset("totpSecret").unset("backupCodes"));
         audit.record(u.id, "2fa.disable", u.id, http.getRemoteAddr());
+        otp.notice(u, "Your authenticator app was removed", "Two-factor sign-in was just turned off on your Brightforth account. If this was not you, change your password now.");
         return Map.of("message", "Two-factor is off");
     }
 

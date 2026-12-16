@@ -35,6 +35,8 @@ public class User {
     /** Set when the person has asked for their account to be deleted. */
     public java.util.Date deleteAt;
     public boolean emailVerified;
+    /** True for people who signed up with a password and must open the activation link. */
+    public boolean activationRequired;
     public boolean phoneVerified;
     /** EMAIL or SMS. Null means the admin's default. */
     public String otpChannel;

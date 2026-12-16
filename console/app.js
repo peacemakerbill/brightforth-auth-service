@@ -39,7 +39,7 @@ boot('auth', [
     const u = store.user;
     return [h('div', {class: 'card'}, h('h3', {}, 'Verification'), h('p', {}, `Email: ${u.emailVerified ? 'verified' : 'not verified'}   Phone: ${u.phoneVerified ? 'verified' : 'not verified'}`), h('div', {class: 'row'}, btn('Verify email', verify('email')), btn('Verify phone', verify('phone')))),
       h('div', {class: 'card'}, h('h3', {}, 'One-time codes'), h('div', {class: 'row'}, btn('Send by email', async () => { await api('auth', 'PUT', base, {otpChannel: 'EMAIL'}); await done(); }), btn('Send by SMS', async () => { await api('auth', 'PUT', base, {otpChannel: 'SMS'}); await done(); }),
-        btn(u.loginCode ? 'Stop asking for a code at sign-in' : 'Ask for a code at sign-in', async () => { await api('auth', 'PUT', base, {loginCode: !u.loginCode}); await done(); }))),
+        btn(u.loginCode ? 'Stop asking for a code at sign-in' : 'Ask for a code at sign-in', async () => { await confirmed(x => api('auth', 'PUT', base, {loginCode: !u.loginCode}, x)); await done(); }))),
       h('div', {class: 'card'}, h('h3', {}, 'Authenticator app: ' + (u.totpEnabled ? 'on' : 'off')), h('div', {class: 'row'}, u.totpEnabled
         ? btn('Turn off', async () => { const code = prompt('Code from your app, or a backup code'); if (!code) return; await api('auth', 'POST', base + '/2fa/disable', {code}); await done(); }, 'red')
         : btn('Turn on', async () => { const s = await api('auth', 'POST', base + '/2fa/setup', {}); const code = prompt('Add this setup key to your authenticator app, then type the 6-digit code it shows:\n\n' + s.secret); if (!code) return;

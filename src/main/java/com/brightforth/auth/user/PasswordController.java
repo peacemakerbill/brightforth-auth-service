@@ -37,13 +37,14 @@ public class PasswordController {
     private final PasswordResets resets;
     private final Audit audit;
     private final Mailer mailer;
+    private final Otp otp;
 
-    public PasswordController(MongoTemplate mongo, AuthController accounts,
+    public PasswordController(MongoTemplate mongo, AuthController accounts, Otp otp,
                               @Value("${mail.host:}") String mailHost, @Value("${mail.port:587}") int mailPort,
                               @Value("${mail.username:}") String mailUser, @Value("${mail.password:}") String mailPassword,
                               @Value("${mail.from:no-reply@brightforth.local}") String mailFrom,
                               @Value("${mail.log-codes:true}") boolean mailLogCodes) {
-        this.mongo = mongo; this.accounts = accounts;
+        this.mongo = mongo; this.accounts = accounts; this.otp = otp;
         this.throttle = new LoginThrottle(new MongoThrottleStore(mongo), java.time.Clock.systemUTC());
         this.sessions = new Sessions(mongo);
         this.resets = new PasswordResets(mongo);
@@ -101,5 +102,6 @@ public class PasswordController {
         u.passwordHash = bcrypt.encode(password);
         mongo.updateFirst(Query.query(Criteria.where("_id").is(u.id)), Update.update("passwordHash", u.passwordHash), User.class);
         sessions.endAll(u.id);
+        otp.notice(u, "Your Brightforth password was changed", "The password on your Brightforth account was just changed. If this was not you, reset it now from the sign-in screen.");
     }
 }

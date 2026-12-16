@@ -154,7 +154,7 @@ public class SocialLoginController {
                     var first = problems.iterator().next();
                     throw bad(first.getPropertyPath() + " " + first.getMessage());
                 }
-                Map<String, Object> created = accounts.register(r);
+                Map<String, Object> created = accounts.register(r, verified);
                 mongo.updateFirst(Query.query(Criteria.where("email").is(email)),
                         new Update().addToSet("socialIds", link).set("emailVerified", verified), User.class);
                 mongo.remove(Query.query(Criteria.where("_id").is(flow.get("_id"))), COLLECTION);
@@ -162,7 +162,10 @@ public class SocialLoginController {
             }
         }
         AuthController.requireActive(u);
-        // Social sign-in asks for no code: no OTP and no authenticator code.
+        // Social sign-in asks for no code, except from staff who use an authenticator app.
+        if (u.totpEnabled && !"USER".equals(u.role) && !"SPONSOR".equals(u.role)) {
+            secondStep.check(u, req.details() == null ? null : req.details().get("code"), "totp");
+        }
         if (mongo.remove(Query.query(Criteria.where("_id").is(flow.get("_id"))), COLLECTION).getDeletedCount() != 1) throw bad("Start the sign-in again");
         secondStep.signedIn(u, http.getHeader("User-Agent"), http.getRemoteAddr());
         return accounts.session(u);

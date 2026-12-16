@@ -65,10 +65,11 @@ public class AuthController {
     private final Settings settings;
     private final SecondStep secondStep;
     private final LoginPrompts prompts;
+    private final Activation activation;
     private final KycFiles kycFiles;
     private final Confirm confirm;
 
-    public AuthController(MongoTemplate mongo, Settings settings, SecondStep secondStep, LoginPrompts prompts, KycFiles kycFiles, Confirm confirm, @Value("${jwt.private-key}") String privateKey,
+    public AuthController(MongoTemplate mongo, Settings settings, SecondStep secondStep, LoginPrompts prompts, Activation activation, KycFiles kycFiles, Confirm confirm, @Value("${jwt.private-key}") String privateKey,
                           @Value("${kyc.hash-pepper}") String pepper,
                           @Value("${kyc.hash-pepper-previous:}") String previousPeppers,
                           @Value("${kyc.keyring-file:.kyc-keyring}") String keyringFile,
@@ -77,6 +78,7 @@ public class AuthController {
         this.settings = settings;
         this.secondStep = secondStep;
         this.prompts = prompts;
+        this.activation = activation;
         this.kycFiles = kycFiles;
         this.confirm = confirm;
         this.jwtKey = JwtKeys.privateKey(privateKey);
@@ -168,6 +170,11 @@ public class AuthController {
 
     @PostMapping("/api/v1/auth/register")
     public Map<String, Object> register(@Valid @RequestBody Register req) {
+        return register(req, false);
+    }
+
+    /** emailProved is true when Google, GitHub and the like have already verified the address. */
+    Map<String, Object> register(Register req, boolean emailProved) {
         settings.require("registration.enabled", "New registrations are closed at the moment");
         User u = new User();
         u.email = req.email().toLowerCase(Locale.ROOT); u.phone = phone(req.phone(), req.country());
@@ -182,7 +189,11 @@ public class AuthController {
         requireAdult(u.dateOfBirth);
         u.username = newUsername(u);
         u.passwordHash = bcrypt.encode(req.password());
-        return session(mongo.insert(u));
+        u.emailVerified = emailProved;
+        u.activationRequired = !emailProved;
+        User saved = mongo.insert(u);
+        if (!emailProved) activation.send(saved);
+        return session(saved);
     }
 
     @PutMapping("/api/v1/auth/me")
@@ -390,6 +401,7 @@ public class AuthController {
         v.put("dateOfBirth", u.dateOfBirth);
         v.put("deleteAt", u.deleteAt);
         v.put("emailVerified", u.emailVerified); v.put("phoneVerified", u.phoneVerified);
+        v.put("activationRequired", activation.pending(u));
         v.put("otpChannel", u.otpChannel); v.put("loginCode", u.loginCode);
         v.put("totpEnabled", u.totpEnabled); v.put("mfaSetupRequired", secondStep.setupRequired(u));
         v.put("role", u.role); v.put("kycStatus", u.kycStatus); v.put("sponsorStatus", u.sponsorStatus);
@@ -401,7 +413,9 @@ public class AuthController {
     }
 
     private Map<String, Object> tokens(User u, String refreshToken) {
-        String token = Jwts.builder().subject(u.id).claim("role", secondStep.effectiveRole(u)).issuedAt(new Date())
+        var builder = Jwts.builder();
+        if (activation.pending(u)) builder.claim("unactivated", true);
+        String token = builder.subject(u.id).claim("role", secondStep.effectiveRole(u)).issuedAt(new Date())
                 .expiration(Date.from(Instant.now().plus(Duration.ofMinutes(15)))).signWith(jwtKey, Jwts.SIG.RS256).compact();
         return Map.of("token", token, "refreshToken", refreshToken, "expiresIn", 900, "user", view(u));
     }

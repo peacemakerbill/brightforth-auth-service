@@ -34,6 +34,7 @@ public class Settings {
         }
         d.add(new Def("privacy.deletion-grace-days", "number", "Days before a requested account deletion happens", 14, List.of()));
         d.add(new Def("privacy.kyc-retention-years", "number", "Years to keep verified identity records after an account is deleted", 7, List.of()));
+        d.add(new Def("activation.required", "boolean", "New people must activate their account by email before they can post, fundraise or withdraw", true, List.of()));
         // settings:end
         return List.copyOf(d);
     }
