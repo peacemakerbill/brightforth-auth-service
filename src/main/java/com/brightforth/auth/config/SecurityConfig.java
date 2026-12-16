@@ -40,7 +40,8 @@ public class SecurityConfig {
     SecurityFilterChain chain(HttpSecurity http,
                               @Value("${jwt.public-key}") String publicKey,
                               @Value("${internal.api-key}") String internalKey,
-                              @Value("${app.allowed-origins}") List<String> origins) throws Exception {
+                              @Value("${app.allowed-origins}") List<String> origins,
+                              org.springframework.data.mongodb.core.MongoTemplate mongo) throws Exception {
         if (internalKey.length() < 32) throw new IllegalStateException("INTERNAL_API_KEY must be at least 32 characters");
         PublicKey key = JwtKeys.publicKey(publicKey);
         CorsConfiguration cors = new CorsConfiguration();
@@ -66,7 +67,7 @@ public class SecurityConfig {
             .exceptionHandling(e -> e
                 .authenticationEntryPoint((req, res, ex) -> res.sendError(401))
                 .accessDeniedHandler((req, res, ex) -> res.sendError(403)))
-            .addFilterBefore(new AuthFilter(key, internalKey), UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(new AuthFilter(key, internalKey, mongo), UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
 
@@ -74,7 +75,10 @@ public class SecurityConfig {
         private final PublicKey key;
         private final byte[] internalKey;
 
-        AuthFilter(PublicKey key, String internalKey) {
+        private final org.springframework.data.mongodb.core.MongoTemplate mongo;
+
+        AuthFilter(PublicKey key, String internalKey, org.springframework.data.mongodb.core.MongoTemplate mongo) {
+            this.mongo = mongo;
             this.key = key;
             this.internalKey = internalKey.getBytes(StandardCharsets.UTF_8);
         }
@@ -92,7 +96,8 @@ public class SecurityConfig {
                 try {
                     Claims c = Jwts.parser().verifyWith(key).build().parseSignedClaims(header.substring(7)).getPayload();
                     String role = c.get("role", String.class);
-                    if (role != null && java.util.List.of("USER", "SPONSOR", "MODERATOR", "COMPLIANCE", "FINANCE", "ADMIN").contains(role)) set(c.getSubject(), role);
+                    if (role != null && java.util.List.of("USER", "SPONSOR", "MODERATOR", "COMPLIANCE", "FINANCE", "ADMIN").contains(role)
+                            && !com.brightforth.auth.user.Revocations.is(mongo, c.get("sid", String.class))) set(c.getSubject(), role);
                 } catch (RuntimeException ignored) {
                     SecurityContextHolder.clearContext();
                 }

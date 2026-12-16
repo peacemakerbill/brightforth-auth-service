@@ -68,6 +68,7 @@ final class Sessions {
                         && rotatedAt != null && rotatedAt.toInstant().plus(GRACE).isAfter(now);
                 if (justNow) throw new ResponseStatusException(HttpStatus.CONFLICT, "This session was just refreshed, try again");
                 mongo.remove(Query.query(Criteria.where("_id").is(id)), COLLECTION);
+                Revocations.add(mongo, id);
             }
         }
         throw invalid();
@@ -76,8 +77,8 @@ final class Sessions {
     void end(String token) {
         String[] parts = split(token);
         String h = hash(parts[1]);
-        mongo.remove(Query.query(Criteria.where("_id").is(parts[0])
-                .orOperator(Criteria.where("hash").is(h), Criteria.where("used").is(h))), COLLECTION);
+        if (mongo.remove(Query.query(Criteria.where("_id").is(parts[0])
+                .orOperator(Criteria.where("hash").is(h), Criteria.where("used").is(h))), COLLECTION).getDeletedCount() == 1) Revocations.add(mongo, parts[0]);
     }
 
     List<java.util.Map<String, Object>> list(String userId) {
@@ -95,7 +96,9 @@ final class Sessions {
     }
 
     boolean revoke(String userId, String id) {
-        return mongo.remove(Query.query(Criteria.where("_id").is(id).and("userId").is(userId)), COLLECTION).getDeletedCount() == 1;
+        boolean removed = mongo.remove(Query.query(Criteria.where("_id").is(id).and("userId").is(userId)), COLLECTION).getDeletedCount() == 1;
+        if (removed) Revocations.add(mongo, id);
+        return removed;
     }
 
     private static jakarta.servlet.http.HttpServletRequest request() {
@@ -113,6 +116,9 @@ final class Sessions {
     }
 
     void endAll(String userId) {
+        for (Document d : mongo.find(Query.query(Criteria.where("userId").is(userId)), Document.class, COLLECTION)) {
+            Revocations.add(mongo, d.getString("_id"));
+        }
         mongo.remove(Query.query(Criteria.where("userId").is(userId)), COLLECTION);
     }
 

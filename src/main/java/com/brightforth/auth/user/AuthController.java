@@ -415,6 +415,7 @@ public class AuthController {
 
     private Map<String, Object> tokens(User u, String refreshToken) {
         var builder = Jwts.builder();
+        builder.claim("sid", refreshToken.split("\\.")[0]);
         if (activation.pending(u)) builder.claim("unactivated", true);
         String token = builder.subject(u.id).claim("role", secondStep.effectiveRole(u)).issuedAt(new Date())
                 .expiration(Date.from(Instant.now().plus(Duration.ofMinutes(15)))).signWith(jwtKey, Jwts.SIG.RS256).compact();
