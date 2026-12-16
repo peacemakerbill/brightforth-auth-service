@@ -58,8 +58,8 @@ public class Privacy {
             done++;
         }
         for (Document r : mongo.find(Query.query(Criteria.where("until").lte(now)), Document.class, "retained_records")) {
-            files.deleteAllOf(r.getString("_id"));
-            mongo.remove(Query.query(Criteria.where("_id").is(r.getString("_id"))), "retained_records");
+            files.deleteAllOf(String.valueOf(r.get("_id")));
+            mongo.remove(Query.query(Criteria.where("_id").is(r.get("_id"))), "retained_records");
         }
         return done;
     }
