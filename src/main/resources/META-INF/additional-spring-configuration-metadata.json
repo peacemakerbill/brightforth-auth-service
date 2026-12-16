@@ -1,0 +1,80 @@
+{
+  "groups": [
+    {
+      "name": "jwt"
+    },
+    {
+      "name": "kyc"
+    },
+    {
+      "name": "admin"
+    },
+    {
+      "name": "internal"
+    },
+    {
+      "name": "app"
+    },
+    {
+      "name": "console"
+    }
+  ],
+  "properties": [
+    {
+      "name": "jwt.private-key",
+      "type": "java.lang.String",
+      "description": "RSA private key that signs access tokens. Base64 of the PKCS#8 DER bytes. Only the auth service has it. Env: JWT_PRIVATE_KEY."
+    },
+    {
+      "name": "kyc.hash-pepper",
+      "type": "java.lang.String",
+      "description": "Current secret used to hash ID numbers. At least 32 characters. Env: KYC_HASH_PEPPER."
+    },
+    {
+      "name": "kyc.hash-pepper-previous",
+      "type": "java.lang.String",
+      "description": "Earlier peppers, comma separated, still used for duplicate ID detection. Env: KYC_HASH_PEPPER_PREVIOUS.",
+      "defaultValue": ""
+    },
+    {
+      "name": "kyc.keyring-file",
+      "type": "java.lang.String",
+      "description": "File in which every pepper this service has used is remembered. Must not be committed. Env: KYC_KEYRING_FILE.",
+      "defaultValue": ".kyc-keyring"
+    },
+    {
+      "name": "admin.email",
+      "type": "java.lang.String",
+      "description": "Email of the first admin, created on startup if no admin exists. Env: ADMIN_EMAIL.",
+      "defaultValue": ""
+    },
+    {
+      "name": "admin.password",
+      "type": "java.lang.String",
+      "description": "Password of the first admin. Only read when that admin is created. Env: ADMIN_PASSWORD.",
+      "defaultValue": ""
+    },
+    {
+      "name": "jwt.public-key",
+      "type": "java.lang.String",
+      "description": "RSA public key that verifies access tokens. Base64 of the X.509 DER bytes. Same value in all six services. Env: JWT_PUBLIC_KEY."
+    },
+    {
+      "name": "internal.api-key",
+      "type": "java.lang.String",
+      "description": "Shared key for service to service calls to /internal/**. At least 32 characters. Env: INTERNAL_API_KEY."
+    },
+    {
+      "name": "app.allowed-origins",
+      "type": "java.util.List<java.lang.String>",
+      "description": "Browser origin patterns allowed by CORS, comma separated. Env: ALLOWED_ORIGINS.",
+      "defaultValue": "http://localhost:*,http://127.0.0.1:*"
+    },
+    {
+      "name": "console.enabled",
+      "type": "java.lang.Boolean",
+      "description": "Whether the browser console is served at /console. Turn off in production. Env: CONSOLE_ENABLED.",
+      "defaultValue": true
+    }
+  ]
+}
