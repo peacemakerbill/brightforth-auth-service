@@ -117,7 +117,8 @@ Values are read from the environment or from a `.env` file in the project root. 
 | `JWT_PUBLIC_KEY` | RSA public key that verifies tokens (Base64 DER). Identical in all six services |
 | `INTERNAL_API_KEY` | Key for service to service calls, 32+ characters. Identical in all six services |
 | `ALLOWED_ORIGINS` | Browser origins allowed by CORS, comma separated |
-| `KYC_HASH_PEPPER` | Secret used to hash ID numbers, 32+ characters. Changing it breaks duplicate detection |
+| `KYC_HASH_PEPPER` | Secret used to hash ID numbers, 32+ characters. Can be changed: old values are kept in `.kyc-keyring` |
+| `KYC_HASH_PEPPER_PREVIOUS` | Older peppers, comma separated. Only needed where `.kyc-keyring` does not persist, such as containers |
 | `ADMIN_EMAIL` | Email of the first admin, created on startup if no admin exists |
 | `ADMIN_PASSWORD` | Password of that first admin. Only read when the admin is created |
 | `CONSOLE_ENABLED` | Serves the browser console at `/console`. Defaults to `true`, set `false` in production |

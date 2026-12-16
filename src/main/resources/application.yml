@@ -28,6 +28,8 @@ app:
 
 kyc:
   hash-pepper: ${KYC_HASH_PEPPER}
+  hash-pepper-previous: ${KYC_HASH_PEPPER_PREVIOUS:}
+  keyring-file: ${KYC_KEYRING_FILE:.kyc-keyring}
 
 admin:
   email: ${ADMIN_EMAIL:}

@@ -14,3 +14,5 @@ deploy/env/production.env
 .factorypath
 
 bin/
+.kyc-keyring
+.kyc-keyring*.tmp

@@ -24,6 +24,8 @@ final class LoginThrottle {
     }
 
     static final class TooMany extends RuntimeException {
+        @java.io.Serial
+        private static final long serialVersionUID = 1L;
         final long seconds;
         TooMany(long seconds) { this.seconds = seconds; }
     }

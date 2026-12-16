@@ -5,3 +5,5 @@ target
 postman
 deploy
 *.log
+.kyc-keyring
+.kyc-keyring*.tmp

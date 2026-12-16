@@ -9,19 +9,14 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import java.nio.charset.StandardCharsets;
-import java.security.GeneralSecurityException;
 import java.security.Principal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import javax.crypto.Mac;
 import java.security.PrivateKey;
-import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -61,21 +56,26 @@ public class AuthController {
     private final BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder(12);
     private final PrivateKey jwtKey;
     private final LoginThrottle throttle;
-    private final String pepper, adminEmail, adminPassword;
+    private final String adminEmail, adminPassword;
+    private final KycHasher kycHasher;
+    private boolean kycReady;
 
     public AuthController(MongoTemplate mongo, @Value("${jwt.private-key}") String privateKey,
                           @Value("${kyc.hash-pepper}") String pepper,
+                          @Value("${kyc.hash-pepper-previous:}") String previousPeppers,
+                          @Value("${kyc.keyring-file:.kyc-keyring}") String keyringFile,
                           @Value("${admin.email}") String adminEmail, @Value("${admin.password}") String adminPassword) {
-        if (pepper.length() < 32) throw new IllegalStateException("KYC_HASH_PEPPER must be at least 32 characters");
         this.mongo = mongo;
         this.jwtKey = JwtKeys.privateKey(privateKey);
         this.throttle = new LoginThrottle(new MongoThrottleStore(mongo), java.time.Clock.systemUTC());
-        this.pepper = pepper; this.adminEmail = adminEmail; this.adminPassword = adminPassword;
+        this.kycHasher = new KycHasher(pepper, previousPeppers, java.nio.file.Path.of(keyringFile));
+        this.adminEmail = adminEmail; this.adminPassword = adminPassword;
     }
 
     @PostConstruct
     void init() {
         firstAdmin();
+        kycReady = checkPeppers();
         normalizeStoredPhones();
         // Accounts created before usernames existed get one now.
         for (User u : mongo.find(Query.query(Criteria.where("username").exists(false)), User.class)) {
@@ -114,6 +114,22 @@ public class AuthController {
         if (!Ages.oldEnough(java.time.LocalDate.parse(dateOfBirth), java.time.LocalDate.now())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You must be 18 or older to use Brightforth");
         }
+    }
+
+    /** False if ID numbers were hashed with a pepper we no longer have. KYC pauses, everything else keeps working. */
+    private boolean checkPeppers() {
+        List<String> have = kycHasher.fingerprints();
+        for (org.bson.Document d : mongo.findAll(org.bson.Document.class, "kyc_peppers")) {
+            if (!have.contains(d.getString("_id"))) {
+                System.err.println("KYC IS PAUSED: an earlier KYC_HASH_PEPPER is missing. Put the old value in KYC_HASH_PEPPER_PREVIOUS and restart.");
+                return false;
+            }
+        }
+        for (String f : have) {
+            mongo.upsert(Query.query(Criteria.where("_id").is(f)),
+                    new org.springframework.data.mongodb.core.query.Update().setOnInsert("addedAt", new Date()), "kyc_peppers");
+        }
+        return true;
     }
 
     private String newUsername(User u) {
@@ -232,8 +248,13 @@ public class AuthController {
         if ("VERIFIED".equals(u.kycStatus) || "PENDING".equals(u.kycStatus)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Your verification is already " + u.kycStatus.toLowerCase(Locale.ROOT));
         }
+        if (!kycReady) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Identity verification is temporarily unavailable");
+        List<String> hashes = kycHasher.hashes(req.country() + ":" + req.idType() + ":" + req.idNumber().replaceAll("[^A-Za-z0-9]", ""));
+        if (mongo.exists(Query.query(Criteria.where("idHash").in(hashes).and("_id").ne(u.id)), User.class)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "That ID document is already registered to another account");
+        }
         u.idType = req.idType();
-        u.idHash = hash(req.country() + ":" + req.idType() + ":" + req.idNumber().replaceAll("[^A-Za-z0-9]", ""));
+        u.idHash = hashes.get(0);
         u.documentUrl = req.documentUrl(); u.selfieUrl = req.selfieUrl(); u.kycStatus = "PENDING";
         // The unique index on idHash rejects a second account using the same document.
         return view(mongo.save(u));
@@ -306,15 +327,5 @@ public class AuthController {
         String token = Jwts.builder().subject(u.id).claim("role", u.role).issuedAt(new Date())
                 .expiration(Date.from(Instant.now().plus(Duration.ofHours(2)))).signWith(jwtKey, Jwts.SIG.RS256).compact();
         return Map.of("token", token, "user", view(u));
-    }
-
-    private String hash(String value) {
-        try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(pepper.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            return HexFormat.of().formatHex(mac.doFinal(value.toUpperCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8)));
-        } catch (GeneralSecurityException e) {
-            throw new IllegalStateException(e);
-        }
     }
 }
