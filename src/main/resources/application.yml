@@ -49,3 +49,24 @@ sms:
   api-key: ${SMS_API_KEY:}
   username: ${SMS_USERNAME:sandbox}
   sender-id: ${SMS_SENDER_ID:}
+
+social:
+  public-url: ${AUTH_PUBLIC_URL:http://localhost:9101}
+  test-base: ${SOCIAL_TEST_BASE:}
+  google:
+    client-id: ${SOCIAL_GOOGLE_CLIENT_ID:}
+    client-secret: ${SOCIAL_GOOGLE_CLIENT_SECRET:}
+  facebook:
+    client-id: ${SOCIAL_FACEBOOK_CLIENT_ID:}
+    client-secret: ${SOCIAL_FACEBOOK_CLIENT_SECRET:}
+  github:
+    client-id: ${SOCIAL_GITHUB_CLIENT_ID:}
+    client-secret: ${SOCIAL_GITHUB_CLIENT_SECRET:}
+  apple:
+    client-id: ${SOCIAL_APPLE_CLIENT_ID:}
+    team-id: ${SOCIAL_APPLE_TEAM_ID:}
+    key-id: ${SOCIAL_APPLE_KEY_ID:}
+    private-key: ${SOCIAL_APPLE_PRIVATE_KEY:}
+
+passkey:
+  rp-id: ${PASSKEY_RP_ID:localhost}

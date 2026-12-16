@@ -129,6 +129,71 @@
       "name": "sms.sender-id",
       "type": "java.lang.String",
       "description": "Optional Africa's Talking sender ID shown on outgoing SMS."
+    },
+    {
+      "name": "social.public-url",
+      "type": "java.lang.String",
+      "description": "Public address of this service. OAuth callback URLs are built from it."
+    },
+    {
+      "name": "social.test-base",
+      "type": "java.lang.String",
+      "description": "Only for automated checks: a mock server that stands in for GitHub. Leave empty."
+    },
+    {
+      "name": "social.google.client-id",
+      "type": "java.lang.String",
+      "description": "OAuth client ID for google. Empty hides the button."
+    },
+    {
+      "name": "social.google.client-secret",
+      "type": "java.lang.String",
+      "description": "OAuth client secret for google."
+    },
+    {
+      "name": "social.facebook.client-id",
+      "type": "java.lang.String",
+      "description": "OAuth client ID for facebook. Empty hides the button."
+    },
+    {
+      "name": "social.facebook.client-secret",
+      "type": "java.lang.String",
+      "description": "OAuth client secret for facebook."
+    },
+    {
+      "name": "social.github.client-id",
+      "type": "java.lang.String",
+      "description": "OAuth client ID for github. Empty hides the button."
+    },
+    {
+      "name": "social.github.client-secret",
+      "type": "java.lang.String",
+      "description": "OAuth client secret for github."
+    },
+    {
+      "name": "social.apple.client-id",
+      "type": "java.lang.String",
+      "description": "Apple Services ID. Empty hides the button."
+    },
+    {
+      "name": "social.apple.team-id",
+      "type": "java.lang.String",
+      "description": "Apple developer team ID."
+    },
+    {
+      "name": "social.apple.key-id",
+      "type": "java.lang.String",
+      "description": "ID of the Sign in with Apple key."
+    },
+    {
+      "name": "social.apple.private-key",
+      "type": "java.lang.String",
+      "description": "Contents of the Apple .p8 key file."
+    },
+    {
+      "name": "passkey.rp-id",
+      "type": "java.lang.String",
+      "description": "WebAuthn relying party ID: the site's domain without scheme or port."
     }
   ]
 }

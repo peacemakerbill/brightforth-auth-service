@@ -30,6 +30,8 @@ public class User {
     /** ACTIVE (or null), DEACTIVATED, SUSPENDED, BANNED, ARCHIVED */
     public String status;
     public String statusReason;
+    /** "provider:id" for each linked Google, Facebook, GitHub or Apple account */
+    public java.util.List<String> socialIds;
     public boolean emailVerified;
     public boolean phoneVerified;
     /** EMAIL or SMS. Null means the admin's default. */

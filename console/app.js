@@ -50,6 +50,19 @@ boot('auth', [
     if (!rows.length) return empty('No open sessions.');
     return rows.map(s => h('div', {class: 'card'}, h('h3', {}, s.device), h('p', {class: 'muted'}, s.ip), h('div', {class: 'row'}, btn('Sign out', async () => { await api('auth', 'DELETE', '/api/v1/auth/security/sessions/' + s.id); refresh(); }, 'red'))));
   }},
+  {title: 'Passkeys', sub: 'Sign in with your fingerprint, face or device PIN.', render: async () => {
+    const base = '/api/v1/auth/security/passkeys';
+    const rows = await api('auth', 'GET', base);
+    return [...rows.map(k => h('div', {class: 'card'}, h('h3', {}, k.name), h('div', {class: 'row'}, btn('Remove', async () => { await api('auth', 'DELETE', base + '/' + k.id); refresh(); }, 'red')))),
+      btn('Add a passkey', async () => {
+        const o = await api('auth', 'POST', base + '/options', {});
+        const c = await navigator.credentials.create({publicKey: {challenge: b64dec(o.challenge), rp: {name: 'Brightforth', id: o.rpId},
+          user: {id: new TextEncoder().encode(o.userId), name: store.user.email, displayName: store.user.name},
+          pubKeyCredParams: [{type: 'public-key', alg: -7}], authenticatorSelection: {residentKey: 'required', userVerification: 'required'}, attestation: 'none'}});
+        await api('auth', 'POST', base, {id: b64enc(c.rawId), publicKey: b64enc(c.response.getPublicKey()), clientDataJSON: b64enc(c.response.clientDataJSON), name: 'Passkey added ' + new Date().toLocaleDateString()});
+        toast('Passkey added'); refresh();
+      })];
+  }},
   {title: 'Users', admin: true, sub: 'Search, create and manage accounts.', render: () => {
     const out = h('div', {});
     const act = fn => async () => { await fn(); toast('Done'); await load(); };

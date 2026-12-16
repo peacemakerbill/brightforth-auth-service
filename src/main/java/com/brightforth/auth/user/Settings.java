@@ -29,6 +29,9 @@ public class Settings {
         d.add(new Def("login.code.required", "boolean", "Everyone needs a one-time code to sign in", false, List.of()));
         d.add(new Def("staff.2fa.required", "boolean", "Staff must use an authenticator app", true, List.of()));
         d.add(new Def("alerts.new-device", "boolean", "Email people when their account is used from a new device", true, List.of()));
+        for (String p : List.of("google", "facebook", "github", "apple")) {
+            d.add(new Def("social." + p + ".enabled", "boolean", "Show sign in with " + p.substring(0, 1).toUpperCase() + p.substring(1) + " (needs its keys in .env)", true, List.of()));
+        }
         // settings:end
         return List.copyOf(d);
     }

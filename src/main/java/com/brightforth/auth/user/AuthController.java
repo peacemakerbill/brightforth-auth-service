@@ -451,7 +451,7 @@ public class AuthController {
         return v;
     }
 
-    private Map<String, Object> session(User u) {
+    Map<String, Object> session(User u) {
         return tokens(u, sessions.start(u.id));
     }
 
