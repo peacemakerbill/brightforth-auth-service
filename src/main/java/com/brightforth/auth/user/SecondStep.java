@@ -39,6 +39,20 @@ public class SecondStep {
         }
     }
 
+    /** Remembers the device. If the account has been used before, but never from this one, tells the owner. */
+    void signedIn(User u, String userAgent, String ip) {
+        String agent = userAgent == null ? "unknown" : userAgent;
+        String id = u.id + ":" + hash(agent);
+        boolean known = mongo.exists(Query.query(Criteria.where("_id").is(id)), "known_devices");
+        if (known) return;
+        boolean any = mongo.exists(Query.query(Criteria.where("userId").is(u.id)), "known_devices");
+        mongo.upsert(Query.query(Criteria.where("_id").is(id)), Update.update("userId", u.id), "known_devices");
+        if (any && settings.on("alerts.new-device")) {
+            otp.notice(u, "New sign-in to your Brightforth account", "Your account was just used from a new device.\n\nDevice: " + agent
+                    + "\nAddress: " + ip + "\n\nIf this was not you, change your password and sign that device out from Profile, Security.");
+        }
+    }
+
     boolean authenticator(User u, String code) {
         long step = Totp.match(u.totpSecret, code, System.currentTimeMillis() / 1000, u.totpLastStep);
         if (step >= 0) {

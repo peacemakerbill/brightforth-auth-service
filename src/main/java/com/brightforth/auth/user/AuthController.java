@@ -71,8 +71,10 @@ public class AuthController {
     private final Mailer mailer;
     private final Settings settings;
     private final SecondStep secondStep;
+    private final KycFiles kycFiles;
+    private final Confirm confirm;
 
-    public AuthController(MongoTemplate mongo, Settings settings, SecondStep secondStep, @Value("${jwt.private-key}") String privateKey,
+    public AuthController(MongoTemplate mongo, Settings settings, SecondStep secondStep, KycFiles kycFiles, Confirm confirm, @Value("${jwt.private-key}") String privateKey,
                           @Value("${kyc.hash-pepper}") String pepper,
                           @Value("${kyc.hash-pepper-previous:}") String previousPeppers,
                           @Value("${kyc.keyring-file:.kyc-keyring}") String keyringFile,
@@ -84,6 +86,8 @@ public class AuthController {
         this.mongo = mongo;
         this.settings = settings;
         this.secondStep = secondStep;
+        this.kycFiles = kycFiles;
+        this.confirm = confirm;
         this.jwtKey = JwtKeys.privateKey(privateKey);
         this.throttle = new LoginThrottle(new MongoThrottleStore(mongo), java.time.Clock.systemUTC());
         this.kycHasher = new KycHasher(pepper, previousPeppers, java.nio.file.Path.of(keyringFile));
@@ -191,7 +195,8 @@ public class AuthController {
     }
 
     @PutMapping("/api/v1/auth/me")
-    public Map<String, Object> update(Principal me, @Valid @RequestBody Details req) {
+    public Map<String, Object> update(Principal me, @Valid @RequestBody Details req,
+                                      @RequestHeader(value = "X-Confirm-Token", required = false) String proof) {
         User u = load(me.getName());
         boolean namesLocked = "VERIFIED".equals(u.kycStatus) || "PENDING".equals(u.kycStatus);
         if (namesLocked && !"ADMIN".equals(u.role)
@@ -207,7 +212,10 @@ public class AuthController {
                 && mongo.exists(Query.query(Criteria.where("phone").is(newPhone)), User.class)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "That phone number is already registered");
         }
-        if (!newPhone.equals(u.phone)) u.phoneVerified = false;
+        if (!newPhone.equals(u.phone)) {
+            confirm.require(u.id, proof);
+            u.phoneVerified = false;
+        }
         u.phone = newPhone;
         apply(u, req.firstName(), req.middleName(), req.lastName(), req.country(), req.address1(),
                 req.address2(), req.city(), req.region(), req.postalCode(), req.dateOfBirth());
@@ -260,6 +268,7 @@ public class AuthController {
         requireActive(u);
         secondStep.check(u, req.code());
         succeeded.run();
+        secondStep.signedIn(u, http.getHeader("User-Agent"), http.getRemoteAddr());
         return session(u);
     }
 
@@ -347,6 +356,8 @@ public class AuthController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Your verification is already " + u.kycStatus.toLowerCase(Locale.ROOT));
         }
         settings.require("kyc.enabled", "Identity verification is paused at the moment");
+        kycFiles.requireOwned(u.id, req.documentUrl());
+        kycFiles.requireOwned(u.id, req.selfieUrl());
         if (!kycReady) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Identity verification is temporarily unavailable");
         List<String> hashes = kycHasher.hashes(req.country() + ":" + req.idType() + ":" + req.idNumber().replaceAll("[^A-Za-z0-9]", ""));
         if (mongo.exists(Query.query(Criteria.where("idHash").in(hashes).and("_id").ne(u.id)), User.class)) {

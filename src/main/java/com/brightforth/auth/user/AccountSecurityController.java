@@ -22,6 +22,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/v1/auth/security")
 public class AccountSecurityController {
     public record Code(String code) {}
+    public record Proof(String password, String code) {}
     public record Preferences(String otpChannel, Boolean loginCode) {}
 
     private final MongoTemplate mongo;
@@ -29,8 +30,13 @@ public class AccountSecurityController {
     private final SecondStep secondStep;
     private final Audit audit;
     private final LoginThrottle throttle;
+    private final Confirm confirm;
+    private final Sessions sessions;
+    private final org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder bcrypt = new org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder(12);
 
-    public AccountSecurityController(MongoTemplate mongo, Otp otp, SecondStep secondStep) {
+    public AccountSecurityController(MongoTemplate mongo, Otp otp, SecondStep secondStep, Confirm confirm) {
+        this.confirm = confirm;
+        this.sessions = new Sessions(mongo);
         this.mongo = mongo; this.otp = otp; this.secondStep = secondStep;
         this.audit = new Audit(mongo);
         this.throttle = new LoginThrottle(new MongoThrottleStore(mongo), java.time.Clock.systemUTC());
@@ -111,6 +117,33 @@ public class AccountSecurityController {
         set(u, new Update().set("totpEnabled", false).unset("totpSecret").unset("backupCodes"));
         audit.record(u.id, "2fa.disable", u.id, http.getRemoteAddr());
         return Map.of("message", "Two-factor is off");
+    }
+
+    @GetMapping("/sessions")
+    public List<Map<String, Object>> sessions(Principal me) {
+        return sessions.list(me.getName());
+    }
+
+    @DeleteMapping("/sessions/{id}")
+    public Map<String, String> revoke(Principal me, @PathVariable String id) {
+        if (!sessions.revoke(me.getName(), id)) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "That session has already ended");
+        return Map.of("message", "Signed out on that device");
+    }
+
+    @PostMapping("/confirm")
+    public Map<String, String> confirm(Principal me, @RequestBody Proof body, HttpServletRequest http) {
+        User u = load(me);
+        Runnable ok = limited(u, http);
+        verifyProof(u, body);
+        ok.run();
+        return Map.of("token", confirm.issue(u.id));
+    }
+
+    private void verifyProof(User u, Proof body) {
+        // proof:start
+        if (body.password() == null || !bcrypt.matches(body.password(), u.passwordHash)) throw bad("That password is wrong");
+        if (u.totpEnabled && (body.code() == null || !secondStep.authenticator(u, body.code().trim()))) throw bad("Enter a valid code from your authenticator app");
+        // proof:end
     }
 
     private Runnable limited(User u, HttpServletRequest http) {

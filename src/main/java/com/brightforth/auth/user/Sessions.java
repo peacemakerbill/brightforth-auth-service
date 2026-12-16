@@ -43,7 +43,8 @@ final class Sessions {
     String start(String userId) {
         String id = random(16), secret = random(32);
         mongo.insert(new Document("_id", id).append("userId", userId).append("hash", hash(secret))
-                .append("used", List.of()).append("expiresAt", Date.from(Instant.now().plus(LIFETIME))), COLLECTION);
+                .append("used", List.of()).append("createdAt", new Date()).append("agent", header()).append("ip", address())
+                .append("expiresAt", Date.from(Instant.now().plus(LIFETIME))), COLLECTION);
         return id + "." + secret;
     }
 
@@ -77,6 +78,38 @@ final class Sessions {
         String h = hash(parts[1]);
         mongo.remove(Query.query(Criteria.where("_id").is(parts[0])
                 .orOperator(Criteria.where("hash").is(h), Criteria.where("used").is(h))), COLLECTION);
+    }
+
+    List<java.util.Map<String, Object>> list(String userId) {
+        List<java.util.Map<String, Object>> out = new java.util.ArrayList<>();
+        for (Document d : mongo.find(Query.query(Criteria.where("userId").is(userId).and("expiresAt").gt(new Date())), Document.class, COLLECTION)) {
+            java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+            m.put("id", d.getString("_id"));
+            m.put("device", d.get("agent", "Unknown device"));
+            m.put("ip", d.get("ip", ""));
+            m.put("createdAt", d.get("createdAt"));
+            m.put("lastSeen", d.get("rotatedAt") == null ? d.get("createdAt") : d.get("rotatedAt"));
+            out.add(m);
+        }
+        return out;
+    }
+
+    boolean revoke(String userId, String id) {
+        return mongo.remove(Query.query(Criteria.where("_id").is(id).and("userId").is(userId)), COLLECTION).getDeletedCount() == 1;
+    }
+
+    private static jakarta.servlet.http.HttpServletRequest request() {
+        return org.springframework.web.context.request.RequestContextHolder.getRequestAttributes()
+                instanceof org.springframework.web.context.request.ServletRequestAttributes a ? a.getRequest() : null;
+    }
+
+    private static String header() {
+        String ua = request() == null ? null : request().getHeader("User-Agent");
+        return ua == null ? "Unknown device" : ua.substring(0, Math.min(ua.length(), 300));
+    }
+
+    private static String address() {
+        return request() == null ? "" : request().getRemoteAddr();
     }
 
     void endAll(String userId) {

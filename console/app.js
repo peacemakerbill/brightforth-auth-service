@@ -20,11 +20,13 @@ boot('auth', [
         .map(([k, x]) => h('p', {}, h('span', {class: 'muted'}, k + ': '), x || 'Not added yet'))));
   }},
   {title: 'Edit details', sub: 'Name and date of birth lock once KYC is submitted.', render: () =>
-    form('My details', details(store.user), 'Save changes', async v => { store.user = await api('auth', 'PUT', '/api/v1/auth/me', v); toast('Saved'); })},
+    form('My details', details(store.user), 'Save changes', async v => { await confirmed(async h => { store.user = await api('auth', 'PUT', '/api/v1/auth/me', v, h); }); toast('Saved'); })},
   {title: 'Verify identity', sub: 'Submit a document for admin review.', render: () =>
     form('KYC', [{name: 'idType', label: 'Document', options: ['NATIONAL_ID', 'PASSPORT', 'DRIVING_LICENCE']}, {name: 'idNumber', label: 'Document number'},
-      {name: 'country', label: 'Country code', value: store.user.country || 'KE'}, {name: 'documentUrl', label: 'Document photo link'}, {name: 'selfieUrl', label: 'Selfie link'}],
-      'Submit for review', async v => { await api('auth', 'POST', '/api/v1/kyc', v); toast('Submitted'); show(0); })},
+      {name: 'country', label: 'Country code', value: store.user.country || 'KE'}, {name: 'document', label: 'Document (JPG, PNG or PDF)', type: 'file'}, {name: 'selfie', label: 'Selfie', type: 'file'}],
+      'Submit for review', async v => {
+        const up = async f => { if (!f || !f.size) throw new Error('Choose both files'); await freshToken(); const r = await fetch(url('auth', '/api/v1/kyc/documents'), {method: 'POST', headers: {Authorization: 'Bearer ' + store.token, 'Content-Type': 'application/octet-stream'}, body: f}); const d = await r.json(); if (!r.ok) throw new Error(d.message || 'Upload failed'); return d.ref; };
+        v = {idType: v.idType, idNumber: v.idNumber, country: v.country, documentUrl: await up(v.document), selfieUrl: await up(v.selfie)}; await api('auth', 'POST', '/api/v1/kyc', v); toast('Submitted'); show(0); })},
   {title: 'Become a sponsor', sub: 'Needs a verified identity.', render: () =>
     h('div', {class: 'card'}, h('p', {}, 'Current status: ' + store.user.sponsorStatus), btn('Apply', async () => { await api('auth', 'POST', '/api/v1/sponsor-applications', {}); toast('Application sent'); }))},
   {title: 'Change password', sub: 'Signs out your other devices.', render: () =>
@@ -42,6 +44,11 @@ boot('auth', [
         ? btn('Turn off', async () => { const code = prompt('Code from your app, or a backup code'); if (!code) return; await api('auth', 'POST', base + '/2fa/disable', {code}); await done(); }, 'red')
         : btn('Turn on', async () => { const s = await api('auth', 'POST', base + '/2fa/setup', {}); const code = prompt('Add this setup key to your authenticator app, then type the 6-digit code it shows:\n\n' + s.secret); if (!code) return;
             const r = await api('auth', 'POST', base + '/2fa/enable', {code}); alert('Backup codes. Save them now:\n\n' + r.backupCodes.join('\n')); await done(); })))];
+  }},
+  {title: 'My devices', sub: 'Where you are signed in.', render: async () => {
+    const rows = await api('auth', 'GET', '/api/v1/auth/security/sessions');
+    if (!rows.length) return empty('No open sessions.');
+    return rows.map(s => h('div', {class: 'card'}, h('h3', {}, s.device), h('p', {class: 'muted'}, s.ip), h('div', {class: 'row'}, btn('Sign out', async () => { await api('auth', 'DELETE', '/api/v1/auth/security/sessions/' + s.id); refresh(); }, 'red'))));
   }},
   {title: 'Users', admin: true, sub: 'Search, create and manage accounts.', render: () => {
     const out = h('div', {});
@@ -88,8 +95,8 @@ boot('auth', [
   {title: 'KYC queue', admin: true, roles: ['COMPLIANCE'], sub: 'Identity checks waiting for a decision.', render: async () => {
     const rows = await api('auth', 'GET', '/api/v1/admin/kyc');
     if (!rows.length) return empty('Nothing waiting.');
-    return rows.map(u => h('div', {class: 'card'}, h('h3', {}, `${u.name}  (${u.idType})`), h('p', {class: 'text muted'}, `${u.email}\nDocument: ${u.documentUrl}\nSelfie: ${u.selfieUrl}`),
-      h('div', {class: 'row'}, ...[true, false].map(ok => btn(ok ? 'Approve' : 'Reject', async () => { await api('auth', 'POST', `/api/v1/admin/kyc/${u.id}/decision`, {approve: ok}); refresh(); }, ok ? '' : 'red')))));
+    return rows.map(u => h('div', {class: 'card'}, h('h3', {}, `${u.name}  (${u.idType})`), h('p', {class: 'text muted'}, u.email),
+      h('div', {class: 'row'}, ...['document', 'selfie'].map(k => btn('View ' + k, async () => { const r = await api('auth', 'GET', `/api/v1/admin/kyc/${u.id}/files/${k}`); window.open(r.url.startsWith('/') ? url('auth', r.url) : r.url, '_blank', 'noopener'); }, 'alt')), ...[true, false].map(ok => btn(ok ? 'Approve' : 'Reject', async () => { await api('auth', 'POST', `/api/v1/admin/kyc/${u.id}/decision`, {approve: ok}); refresh(); }, ok ? '' : 'red')))));
   }},
   {title: 'Sponsor decisions', admin: true, roles: ['COMPLIANCE'], sub: 'Approve or reject a sponsor application by user ID.', render: () =>
     form('Decision', [{name: 'id', label: 'User ID'}, {name: 'decision', label: 'Decision', options: ['Approve', 'Reject']}], 'Submit', async v => {

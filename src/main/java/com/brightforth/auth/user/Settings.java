@@ -28,6 +28,7 @@ public class Settings {
         d.add(new Def("otp.default-channel", "choice", "Send one-time codes by", "EMAIL", List.of("EMAIL", "SMS")));
         d.add(new Def("login.code.required", "boolean", "Everyone needs a one-time code to sign in", false, List.of()));
         d.add(new Def("staff.2fa.required", "boolean", "Staff must use an authenticator app", true, List.of()));
+        d.add(new Def("alerts.new-device", "boolean", "Email people when their account is used from a new device", true, List.of()));
         // settings:end
         return List.copyOf(d);
     }
