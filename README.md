@@ -15,6 +15,12 @@
 
 <img src="docs/assets/divider.svg" width="100%" alt=""/>
 
+## API docs and tests
+
+- Swagger UI: http://localhost:9101/swagger-ui.html (turn off with `SWAGGER_ENABLED=false`)
+- Unit tests: `sh mvnw test -DskipTests=false`
+- Integration tests, against a throwaway database: `BRIGHTFORTH_TEST_MONGODB_URI="mongodb://localhost:27017/brightforth_test" sh mvnw test -DskipTests=false`
+
 ## Roles
 
 | Role | Can do, on top of what every user can |

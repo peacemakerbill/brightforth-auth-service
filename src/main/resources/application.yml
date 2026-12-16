@@ -70,3 +70,9 @@ social:
 
 passkey:
   rp-id: ${PASSKEY_RP_ID:localhost}
+
+springdoc:
+  api-docs:
+    enabled: ${SWAGGER_ENABLED:true}
+  swagger-ui:
+    enabled: ${SWAGGER_ENABLED:true}

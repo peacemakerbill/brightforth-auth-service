@@ -50,13 +50,7 @@ public class AuthController {
     public record Kyc(@NotBlank @Pattern(regexp = "NATIONAL_ID|PASSPORT|DRIVING_LICENCE") String idType,
                       @NotBlank String idNumber, @NotBlank String country,
                       @NotBlank String documentUrl, @NotBlank String selfieUrl) {}
-    public record Decision(boolean approve) {}
     public record RefreshRequest(@NotBlank String refreshToken) {}
-    public record ChangePassword(@NotBlank String currentPassword, @NotBlank @Size(min = 10, max = 72) String newPassword) {}
-    public record ForgotPassword(@NotBlank @Email String email) {}
-    public record ResetPassword(@NotBlank @Email String email,
-                                @NotBlank @Pattern(regexp = "\\d{6}", message = "must be 6 digits") String code,
-                                @NotBlank @Size(min = 10, max = 72) String newPassword) {}
 
     private final MongoTemplate mongo;
     private final BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder(12);
@@ -66,9 +60,6 @@ public class AuthController {
     private final KycHasher kycHasher;
     private boolean kycReady;
     private final Sessions sessions;
-    private final PasswordResets resets;
-    private final Audit audit;
-    private final Mailer mailer;
     private final Settings settings;
     private final SecondStep secondStep;
     private final KycFiles kycFiles;
@@ -78,10 +69,6 @@ public class AuthController {
                           @Value("${kyc.hash-pepper}") String pepper,
                           @Value("${kyc.hash-pepper-previous:}") String previousPeppers,
                           @Value("${kyc.keyring-file:.kyc-keyring}") String keyringFile,
-                          @Value("${mail.host:}") String mailHost, @Value("${mail.port:587}") int mailPort,
-                          @Value("${mail.username:}") String mailUser, @Value("${mail.password:}") String mailPassword,
-                          @Value("${mail.from:no-reply@brightforth.local}") String mailFrom,
-                          @Value("${mail.log-codes:true}") boolean mailLogCodes,
                           @Value("${admin.email}") String adminEmail, @Value("${admin.password}") String adminPassword) {
         this.mongo = mongo;
         this.settings = settings;
@@ -93,9 +80,6 @@ public class AuthController {
         this.kycHasher = new KycHasher(pepper, previousPeppers, java.nio.file.Path.of(keyringFile));
         this.adminEmail = adminEmail; this.adminPassword = adminPassword;
         this.sessions = new Sessions(mongo);
-        this.resets = new PasswordResets(mongo);
-        this.audit = new Audit(mongo);
-        this.mailer = new Mailer(mailHost, mailPort, mailUser, mailPassword, mailFrom, mailLogCodes);
     }
 
     @PostConstruct
@@ -287,63 +271,6 @@ public class AuthController {
         return Map.of("message", "Signed out");
     }
 
-    @PostMapping("/api/v1/auth/password/change")
-    public Map<String, Object> changePassword(Principal me, @Valid @RequestBody ChangePassword req, HttpServletRequest http) {
-        User u = load(me.getName());
-        Runnable succeeded = limited(u.email, http);
-        if (!bcrypt.matches(req.currentPassword(), u.passwordHash)) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Your current password is wrong");
-        }
-        succeeded.run();
-        setPassword(u, req.newPassword());
-        audit.record(u.id, "password.change", u.id, http.getRemoteAddr());
-        return session(u);
-    }
-
-    @PostMapping("/api/v1/auth/password/forgot")
-    public Map<String, String> forgotPassword(@Valid @RequestBody ForgotPassword req, HttpServletRequest http) {
-        String email = req.email().toLowerCase(Locale.ROOT);
-        limited("forgot:" + email, http);
-        User u = mongo.findOne(Query.query(Criteria.where("email").is(email)), User.class);
-        if (u != null) mailer.passwordReset(email, resets.create(u.id));
-        return Map.of("message", "If that email has an account, a code is on its way");
-    }
-
-    @PostMapping("/api/v1/auth/password/reset")
-    public Map<String, String> resetPassword(@Valid @RequestBody ResetPassword req, HttpServletRequest http) {
-        String email = req.email().toLowerCase(Locale.ROOT);
-        Runnable succeeded = limited("reset:" + email, http);
-        User u = mongo.findOne(Query.query(Criteria.where("email").is(email)), User.class);
-        if (u == null || !resets.redeem(u.id, req.code())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "That code is wrong or has expired");
-        }
-        succeeded.run();
-        setPassword(u, req.newPassword());
-        audit.record(u.id, "password.reset", u.id, http.getRemoteAddr());
-        return Map.of("message", "Password changed");
-    }
-
-    @GetMapping("/api/v1/admin/audit")
-    public List<Map<String, Object>> auditLog() {
-        return audit.latest();
-    }
-
-    private Runnable limited(String key, HttpServletRequest http) {
-        try {
-            return throttle.begin(key, http.getRemoteAddr());
-        } catch (LoginThrottle.TooMany e) {
-            String wait = e.seconds < 120 ? e.seconds + " seconds" : (e.seconds + 59) / 60 + " minutes";
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts. Try again in " + wait);
-        }
-    }
-
-    private void setPassword(User u, String password) {
-        u.passwordHash = bcrypt.encode(password);
-        mongo.updateFirst(Query.query(Criteria.where("_id").is(u.id)),
-                org.springframework.data.mongodb.core.query.Update.update("passwordHash", u.passwordHash), User.class);
-        sessions.endAll(u.id);
-    }
-
     @GetMapping("/api/v1/auth/me")
     public Map<String, Object> me(Principal me) {
         return view(load(me.getName()));
@@ -380,32 +307,6 @@ public class AuthController {
         return view(mongo.save(u));
     }
 
-    @GetMapping("/api/v1/admin/kyc")
-    public List<User> kycQueue() {
-        Query q = Query.query(Criteria.where("kycStatus").is("PENDING")).limit(200);
-        q.fields().exclude("passwordHash", "idHash");
-        return mongo.find(q, User.class);
-    }
-
-    @PostMapping("/api/v1/admin/kyc/{id}/decision")
-    public Map<String, Object> decideKyc(Principal me, @PathVariable String id, @RequestBody Decision d, HttpServletRequest http) {
-        User u = load(id);
-        if (!"PENDING".equals(u.kycStatus)) throw new ResponseStatusException(HttpStatus.CONFLICT, "Nothing pending for this user");
-        u.kycStatus = d.approve() ? "VERIFIED" : "REJECTED";
-        if (!d.approve()) u.idHash = null;
-        audit.record(me.getName(), d.approve() ? "kyc.approve" : "kyc.reject", id, http.getRemoteAddr());
-        return view(mongo.save(u));
-    }
-
-    @PostMapping("/api/v1/admin/sponsors/{id}/decision")
-    public Map<String, Object> decideSponsor(Principal me, @PathVariable String id, @RequestBody Decision d, HttpServletRequest http) {
-        User u = load(id);
-        if (!"PENDING".equals(u.sponsorStatus)) throw new ResponseStatusException(HttpStatus.CONFLICT, "Nothing pending for this user");
-        u.sponsorStatus = d.approve() ? "APPROVED" : "REJECTED";
-        audit.record(me.getName(), d.approve() ? "sponsor.approve" : "sponsor.reject", id, http.getRemoteAddr());
-        return view(mongo.save(u));
-    }
-
     @GetMapping("/internal/users/{id}")
     public Map<String, Object> internalUser(@PathVariable String id) {
         // Other services get only what they need. No address, phone or date of birth.
@@ -436,7 +337,7 @@ public class AuthController {
         return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong email or password");
     }
 
-    private Map<String, Object> view(User u) {
+    Map<String, Object> view(User u) {
         Map<String, Object> v = new java.util.LinkedHashMap<>();
         v.put("id", u.id); v.put("name", u.name); v.put("username", u.username);
         v.put("firstName", u.firstName); v.put("middleName", u.middleName); v.put("lastName", u.lastName);
