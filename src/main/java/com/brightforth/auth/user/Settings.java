@@ -32,6 +32,8 @@ public class Settings {
         for (String p : List.of("google", "facebook", "github", "apple")) {
             d.add(new Def("social." + p + ".enabled", "boolean", "Show sign in with " + p.substring(0, 1).toUpperCase() + p.substring(1) + " (needs its keys in .env)", true, List.of()));
         }
+        d.add(new Def("privacy.deletion-grace-days", "number", "Days before a requested account deletion happens", 14, List.of()));
+        d.add(new Def("privacy.kyc-retention-years", "number", "Years to keep verified identity records after an account is deleted", 7, List.of()));
         // settings:end
         return List.copyOf(d);
     }

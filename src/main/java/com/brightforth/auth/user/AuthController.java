@@ -444,6 +444,7 @@ public class AuthController {
         v.put("country", u.country); v.put("address1", u.address1); v.put("address2", u.address2);
         v.put("city", u.city); v.put("region", u.region); v.put("postalCode", u.postalCode);
         v.put("dateOfBirth", u.dateOfBirth);
+        v.put("deleteAt", u.deleteAt);
         v.put("emailVerified", u.emailVerified); v.put("phoneVerified", u.phoneVerified);
         v.put("otpChannel", u.otpChannel); v.put("loginCode", u.loginCode);
         v.put("totpEnabled", u.totpEnabled); v.put("mfaSetupRequired", secondStep.setupRequired(u));
