@@ -46,7 +46,9 @@ public class AuthController {
                           @NotBlank @Size(max = 80) String city, @Size(max = 80) String region,
                           @Size(max = 20) String postalCode,
                           @Pattern(regexp = "|\\d{4}-\\d{2}-\\d{2}", message = "must look like 1998-07-24") String dateOfBirth) {}
-    public record Login(@NotBlank String email, @NotBlank String password, String code) {}
+    public record Login(@NotBlank String email, @NotBlank String password, String code, String method) {}
+    public record PromptClaim(String id, String secret) {}
+    public record PromptAnswer(Integer number, Boolean deny) {}
     public record Kyc(@NotBlank @Pattern(regexp = "NATIONAL_ID|PASSPORT|DRIVING_LICENCE") String idType,
                       @NotBlank String idNumber, @NotBlank String country,
                       @NotBlank String documentUrl, @NotBlank String selfieUrl) {}
@@ -62,10 +64,11 @@ public class AuthController {
     private final Sessions sessions;
     private final Settings settings;
     private final SecondStep secondStep;
+    private final LoginPrompts prompts;
     private final KycFiles kycFiles;
     private final Confirm confirm;
 
-    public AuthController(MongoTemplate mongo, Settings settings, SecondStep secondStep, KycFiles kycFiles, Confirm confirm, @Value("${jwt.private-key}") String privateKey,
+    public AuthController(MongoTemplate mongo, Settings settings, SecondStep secondStep, LoginPrompts prompts, KycFiles kycFiles, Confirm confirm, @Value("${jwt.private-key}") String privateKey,
                           @Value("${kyc.hash-pepper}") String pepper,
                           @Value("${kyc.hash-pepper-previous:}") String previousPeppers,
                           @Value("${kyc.keyring-file:.kyc-keyring}") String keyringFile,
@@ -73,6 +76,7 @@ public class AuthController {
         this.mongo = mongo;
         this.settings = settings;
         this.secondStep = secondStep;
+        this.prompts = prompts;
         this.kycFiles = kycFiles;
         this.confirm = confirm;
         this.jwtKey = JwtKeys.privateKey(privateKey);
@@ -240,6 +244,30 @@ public class AuthController {
         return java.util.Objects.equals(trim(stored), trim(sent));
     }
 
+    /** Polled by the sign-in screen while it waits for the owner to enter the number. */
+    @PostMapping("/api/v1/auth/login/prompt")
+    public Map<String, Object> promptStatus(@RequestBody PromptClaim req, HttpServletRequest http) {
+        String userId = prompts.claim(req.id(), req.secret());
+        if (userId == null) return Map.of("status", "PENDING");
+        User u = mongo.findById(userId, User.class);
+        if (u == null) throw bad();
+        requireActive(u);
+        secondStep.signedIn(u, http.getHeader("User-Agent"), http.getRemoteAddr());
+        return session(u);
+    }
+
+    @GetMapping("/api/v1/auth/security/prompts")
+    public List<Map<String, Object>> pendingPrompts(Principal me) {
+        return prompts.pending(me.getName());
+    }
+
+    @PostMapping("/api/v1/auth/security/prompts/{id}")
+    public Map<String, Object> answerPrompt(@PathVariable String id, @RequestBody PromptAnswer req, Principal me) {
+        boolean deny = Boolean.TRUE.equals(req.deny());
+        prompts.answer(me.getName(), id, req.number(), deny);
+        return Map.of("status", deny ? "DENIED" : "APPROVED");
+    }
+
     @PostMapping("/api/v1/auth/login")
     public Map<String, Object> login(@Valid @RequestBody Login req, HttpServletRequest http) {
         // The "email" field takes an email address or a username. Usernames never contain @.
@@ -255,7 +283,17 @@ public class AuthController {
         }
         if (u == null || !bcrypt.matches(req.password(), u.passwordHash)) throw bad();
         requireActive(u);
-        secondStep.check(u, req.code());
+        try {
+            if ("prompt".equals(req.method()) && secondStep.required(u)) {
+                throw secondStep.need(u, "prompt", "Open Brightforth on a device where you are signed in and enter this number",
+                        prompts.start(u, http.getHeader("User-Agent"), http.getRemoteAddr()));
+            }
+            secondStep.check(u, req.code(), req.method());
+        } catch (com.brightforth.auth.config.StepRequired step) {
+            // The password was right and no code was guessed, so this does not count against them.
+            succeeded.run();
+            throw step;
+        }
         succeeded.run();
         secondStep.signedIn(u, http.getHeader("User-Agent"), http.getRemoteAddr());
         return session(u);

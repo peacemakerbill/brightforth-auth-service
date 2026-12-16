@@ -24,6 +24,11 @@ public class WebConfig {
         return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", String.valueOf(e.getReason())));
     }
 
+    @ExceptionHandler(StepRequired.class)
+    public ResponseEntity<Map<String, Object>> step(StepRequired e) {
+        return ResponseEntity.status(428).body(e.body());
+    }
+
     @ExceptionHandler(DuplicateKeyException.class)
     public ResponseEntity<Map<String, String>> duplicate(DuplicateKeyException e) {
         return ResponseEntity.status(409).body(Map.of("message", "That already exists"));

@@ -1,6 +1,12 @@
 package com.brightforth.auth.user;
 
+import com.brightforth.auth.config.StepRequired;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -24,19 +30,39 @@ public class SecondStep {
         this.mongo = mongo; this.settings = settings; this.otp = otp;
     }
 
-    /** Returns normally if the person may be signed in. 428 means "ask them for a code". */
-    void check(User u, String code) {
+    boolean required(User u) {
+        return u.totpEnabled || u.loginCode || settings.on("login.code.required");
+    }
+
+    /**
+     * Returns normally if the person may be signed in. Otherwise 428, with the ways they can finish signing in.
+     * method is what they picked: "otp" or "totp". With no choice, the authenticator app comes first if they have one.
+     */
+    void check(User u, String code, String method) {
+        if (!required(u)) return;
         boolean blank = code == null || code.isBlank();
-        if (u.totpEnabled) {
-            if (blank) throw need("Enter the 6-digit code from your authenticator app, or a backup code");
+        if (u.totpEnabled && !"otp".equals(method)) {
+            if (blank) throw need(u, "totp", "Enter the 6-digit code from your authenticator app, or a backup code", Map.of());
             if (!authenticator(u, code.trim())) throw wrong();
-        } else if (u.loginCode || settings.on("login.code.required")) {
+        } else {
             if (blank) {
                 String channel = otp.send(u, "login", otp.channel(u));
-                throw need("Enter the code we sent to your " + ("SMS".equals(channel) ? "phone" : "email"));
+                throw need(u, "otp", "Enter the code we sent to your " + ("SMS".equals(channel) ? "phone" : "email"), Map.of());
             }
             if (!otp.redeem(u, "login", code.trim(), null)) throw wrong();
         }
+    }
+
+    StepRequired need(User u, String method, String message, Map<String, Object> extra) {
+        List<String> methods = new ArrayList<>();
+        if (u.totpEnabled) methods.add("totp");
+        methods.add("otp");
+        if (mongo.exists(Query.query(Criteria.where("userId").is(u.id).and("expiresAt").gt(new Date())), "sessions")) methods.add("prompt");
+        Map<String, Object> body = new LinkedHashMap<>(extra);
+        body.put("message", message);
+        body.put("method", method);
+        body.put("methods", methods);
+        return new StepRequired(body);
     }
 
     /** Called for password sign-in only; social sign-in asks for no code. Below: remembering devices. */
