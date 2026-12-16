@@ -28,9 +28,11 @@ public class LoginPrompts {
     private static final String COLLECTION = "login_prompts";
     private static final SecureRandom RANDOM = new SecureRandom();
     private final MongoTemplate mongo;
+    private final Push push;
 
-    public LoginPrompts(MongoTemplate mongo) {
+    public LoginPrompts(MongoTemplate mongo, Push push) {
         this.mongo = mongo;
+        this.push = push;
         mongo.getCollection(COLLECTION).createIndex(new Document("expiresAt", 1),
                 new IndexOptions().expireAfter(0L, TimeUnit.SECONDS));
     }
@@ -50,6 +52,7 @@ public class LoginPrompts {
                 .append("device", agent == null ? "Unknown device" : agent.substring(0, Math.min(agent.length(), 300)))
                 .append("ip", ip).append("validUntil", Date.from(now.plusSeconds(120)))
                 .append("expiresAt", Date.from(now.plusSeconds(600))), COLLECTION);
+        push.notify(u.id, "Is it you trying to sign in?", "Open Brightforth and enter the number shown on the sign-in screen.");
         return Map.of("promptId", id, "promptSecret", secret, "number", number);
     }
 

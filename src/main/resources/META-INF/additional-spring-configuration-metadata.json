@@ -194,6 +194,11 @@
       "name": "passkey.rp-id",
       "type": "java.lang.String",
       "description": "WebAuthn relying party ID: the site's domain without scheme or port."
+    },
+    {
+      "name": "FIREBASE_CREDENTIALS_FILE",
+      "type": "java.lang.String",
+      "description": "Path to the Firebase service account JSON used for push notifications"
     }
   ]
 }
