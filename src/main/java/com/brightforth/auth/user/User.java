@@ -1,6 +1,5 @@
 package com.brightforth.auth.user;
 
-import java.time.Instant;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
@@ -36,8 +35,6 @@ public class User {
     public String selfieUrl;
     /** NONE, PENDING, APPROVED, REJECTED */
     public String sponsorStatus = "NONE";
-    public int failedLogins;
-    public Instant lockedUntil;
 
     public User() {}
 }

@@ -10,7 +10,9 @@ services:
         value: "false"
       - key: MONGODB_URI
         sync: false
-      - key: JWT_SECRET
+      - key: JWT_PRIVATE_KEY
+        sync: false
+      - key: JWT_PUBLIC_KEY
         sync: false
       - key: INTERNAL_API_KEY
         sync: false

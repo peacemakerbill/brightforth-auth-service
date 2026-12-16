@@ -1,8 +1,8 @@
 package com.brightforth.auth.user;
 
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
+import com.brightforth.auth.config.JwtKeys;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.annotation.PostConstruct;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import javax.crypto.Mac;
-import javax.crypto.SecretKey;
+import java.security.PrivateKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -42,7 +42,7 @@ public class AuthController {
                            @NotBlank @Size(max = 160) String address1, @Size(max = 160) String address2,
                            @NotBlank @Size(max = 80) String city, @Size(max = 80) String region,
                            @Size(max = 20) String postalCode,
-                           @Pattern(regexp = "|\\d{4}-\\d{2}-\\d{2}", message = "must look like 1998-07-24") String dateOfBirth) {}
+                           @NotBlank @Pattern(regexp = "\\d{4}-\\d{2}-\\d{2}", message = "must look like 1998-07-24") String dateOfBirth) {}
     public record Details(@NotBlank @Size(max = 60) String firstName, @Size(max = 60) String middleName,
                           @NotBlank @Size(max = 60) String lastName,
                           @NotBlank @Pattern(regexp = "\\+?\\d{9,15}", message = "must be a phone number") String phone,
@@ -59,21 +59,24 @@ public class AuthController {
 
     private final MongoTemplate mongo;
     private final BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder(12);
-    private final SecretKey jwtKey;
+    private final PrivateKey jwtKey;
+    private final LoginThrottle throttle;
     private final String pepper, adminEmail, adminPassword;
 
-    public AuthController(MongoTemplate mongo, @Value("${jwt.secret}") String secret,
+    public AuthController(MongoTemplate mongo, @Value("${jwt.private-key}") String privateKey,
                           @Value("${kyc.hash-pepper}") String pepper,
                           @Value("${admin.email}") String adminEmail, @Value("${admin.password}") String adminPassword) {
         if (pepper.length() < 32) throw new IllegalStateException("KYC_HASH_PEPPER must be at least 32 characters");
         this.mongo = mongo;
-        this.jwtKey = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret.trim()));
+        this.jwtKey = JwtKeys.privateKey(privateKey);
+        this.throttle = new LoginThrottle(new MongoThrottleStore(mongo), java.time.Clock.systemUTC());
         this.pepper = pepper; this.adminEmail = adminEmail; this.adminPassword = adminPassword;
     }
 
     @PostConstruct
     void init() {
         firstAdmin();
+        normalizeStoredPhones();
         // Accounts created before usernames existed get one now.
         for (User u : mongo.find(Query.query(Criteria.where("username").exists(false)), User.class)) {
             if (u.firstName == null && u.name != null) {
@@ -84,6 +87,32 @@ public class AuthController {
             }
             u.username = newUsername(u);
             mongo.save(u);
+        }
+    }
+
+    /** Numbers saved before E.164 was enforced. Anything that cannot be converted safely is left alone and logged. */
+    private void normalizeStoredPhones() {
+        for (User u : mongo.find(Query.query(Criteria.where("phone").regex("^[^+]")), User.class)) {
+            if ("admin".equals(u.phone)) continue;
+            String e164 = Phones.normalize(u.phone, u.country == null ? "KE" : u.country);
+            if (e164 == null || mongo.exists(Query.query(Criteria.where("phone").is(e164)), User.class)) {
+                System.err.println("Phone number of user " + u.id + " needs a manual look: invalid, or already used by another account");
+                continue;
+            }
+            mongo.updateFirst(Query.query(Criteria.where("_id").is(u.id)),
+                    org.springframework.data.mongodb.core.query.Update.update("phone", e164), User.class);
+        }
+    }
+
+    private static String phone(String raw, String country) {
+        String e164 = Phones.normalize(raw, country);
+        if (e164 == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "That phone number is not valid. Include the country code, like +254712345678");
+        return e164;
+    }
+
+    private static void requireAdult(String dateOfBirth) {
+        if (!Ages.oldEnough(java.time.LocalDate.parse(dateOfBirth), java.time.LocalDate.now())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "You must be 18 or older to use Brightforth");
         }
     }
 
@@ -107,7 +136,7 @@ public class AuthController {
     @PostMapping("/api/v1/auth/register")
     public Map<String, Object> register(@Valid @RequestBody Register req) {
         User u = new User();
-        u.email = req.email().toLowerCase(Locale.ROOT); u.phone = req.phone();
+        u.email = req.email().toLowerCase(Locale.ROOT); u.phone = phone(req.phone(), req.country());
         if (mongo.exists(Query.query(Criteria.where("email").is(u.email)), User.class)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "That email is already registered");
         }
@@ -116,6 +145,7 @@ public class AuthController {
         }
         apply(u, req.firstName(), req.middleName(), req.lastName(), req.country(), req.address1(),
                 req.address2(), req.city(), req.region(), req.postalCode(), req.dateOfBirth());
+        requireAdult(u.dateOfBirth);
         u.username = newUsername(u);
         u.passwordHash = bcrypt.encode(req.password());
         return session(mongo.insert(u));
@@ -127,17 +157,24 @@ public class AuthController {
         boolean namesLocked = "VERIFIED".equals(u.kycStatus) || "PENDING".equals(u.kycStatus);
         if (namesLocked && !"ADMIN".equals(u.role)
                 && !(same(u.firstName, req.firstName()) && same(u.middleName, req.middleName())
-                     && same(u.lastName, req.lastName()) && same(u.dateOfBirth, req.dateOfBirth()))) {
+                     && same(u.lastName, req.lastName())
+                     && (u.dateOfBirth == null || same(u.dateOfBirth, req.dateOfBirth())))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Your name and date of birth are locked while your identity is under review or verified");
         }
-        if (!req.phone().equals(u.phone)
-                && mongo.exists(Query.query(Criteria.where("phone").is(req.phone())), User.class)) {
+        String newPhone = req.phone().equals(u.phone) ? u.phone : phone(req.phone(), req.country());
+        String oldBirthDate = u.dateOfBirth;
+        if (!newPhone.equals(u.phone)
+                && mongo.exists(Query.query(Criteria.where("phone").is(newPhone)), User.class)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "That phone number is already registered");
         }
-        u.phone = req.phone();
+        u.phone = newPhone;
         apply(u, req.firstName(), req.middleName(), req.lastName(), req.country(), req.address1(),
                 req.address2(), req.city(), req.region(), req.postalCode(), req.dateOfBirth());
+        if (u.dateOfBirth == null && oldBirthDate != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Date of birth cannot be removed");
+        }
+        if (u.dateOfBirth != null && !u.dateOfBirth.equals(oldBirthDate)) requireAdult(u.dateOfBirth);
         return view(mongo.save(u));
     }
 
@@ -169,22 +206,19 @@ public class AuthController {
     }
 
     @PostMapping("/api/v1/auth/login")
-    public Map<String, Object> login(@Valid @RequestBody Login req) {
-        User u = mongo.findOne(Query.query(Criteria.where("email").is(req.email().toLowerCase(Locale.ROOT))), User.class);
-        if (u == null) throw bad();
-        if (u.lockedUntil != null && u.lockedUntil.isAfter(Instant.now())) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts. Try again in 15 minutes");
+    public Map<String, Object> login(@Valid @RequestBody Login req, HttpServletRequest http) {
+        String email = req.email().toLowerCase(Locale.ROOT);
+        Runnable succeeded;
+        try {
+            succeeded = throttle.begin(email, http.getRemoteAddr());
+        } catch (LoginThrottle.TooMany e) {
+            String wait = e.seconds < 120 ? e.seconds + " seconds" : (e.seconds + 59) / 60 + " minutes";
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts. Try again in " + wait);
         }
-        if (!bcrypt.matches(req.password(), u.passwordHash)) {
-            if (++u.failedLogins >= 5) {
-                u.failedLogins = 0;
-                u.lockedUntil = Instant.now().plus(Duration.ofMinutes(15));
-            }
-            mongo.save(u);
-            throw bad();
-        }
-        u.failedLogins = 0; u.lockedUntil = null;
-        return session(mongo.save(u));
+        User u = mongo.findOne(Query.query(Criteria.where("email").is(email)), User.class);
+        if (u == null || !bcrypt.matches(req.password(), u.passwordHash)) throw bad();
+        succeeded.run();
+        return session(u);
     }
 
     @GetMapping("/api/v1/auth/me")
@@ -270,7 +304,7 @@ public class AuthController {
 
     private Map<String, Object> session(User u) {
         String token = Jwts.builder().subject(u.id).claim("role", u.role).issuedAt(new Date())
-                .expiration(Date.from(Instant.now().plus(Duration.ofHours(2)))).signWith(jwtKey).compact();
+                .expiration(Date.from(Instant.now().plus(Duration.ofHours(2)))).signWith(jwtKey, Jwts.SIG.RS256).compact();
         return Map.of("token", token, "user", view(u));
     }
 

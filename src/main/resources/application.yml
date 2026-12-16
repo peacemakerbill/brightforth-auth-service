@@ -17,7 +17,8 @@ spring:
       include-stacktrace: never
 
 jwt:
-  secret: ${JWT_SECRET}
+  private-key: ${JWT_PRIVATE_KEY}
+  public-key: ${JWT_PUBLIC_KEY}
 
 internal:
   api-key: ${INTERNAL_API_KEY}
