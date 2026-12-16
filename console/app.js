@@ -80,7 +80,7 @@ boot('auth', [
       const r = await api('auth', 'GET', '/api/v1/admin/users?q=' + encodeURIComponent(q.value));
       out.replaceChildren(h('p', {class: 'muted'}, `${r.total} accounts`), ...r.items.map(u => {
         const base = '/api/v1/admin/users/' + u.id;
-        const role = h('select', {}, ['USER', 'MODERATOR', 'COMPLIANCE', 'FINANCE', 'ADMIN'].map(x => h('option', {value: x}, x)));
+        const role = h('select', {}, ['USER', 'SPONSOR', 'MODERATOR', 'COMPLIANCE', 'FINANCE', 'ADMIN'].map(x => h('option', {value: x}, x)));
         role.value = u.role;
         role.addEventListener('change', () => attempt(act(() => api('auth', 'PUT', base + '/role', {role: role.value}))));
         const st = (label, status) => btn(label, act(() => api('auth', 'PUT', base + '/status', {status, reason: status === 'ACTIVE' ? '' : (prompt('Reason (shown to the user)') || '')})), status === 'ACTIVE' ? '' : 'red');
@@ -92,7 +92,7 @@ boot('auth', [
     attempt(load);
     return [h('div', {class: 'row'}, q, btn('Search', load)), out,
       form('Create an account', [{name: 'firstName', label: 'First name'}, {name: 'lastName', label: 'Last name'}, {name: 'email', label: 'Email', type: 'email'}, {name: 'phone', label: 'Phone'}, {name: 'country', label: 'Country code', value: 'KE'},
-        {name: 'role', label: 'Role', options: ['USER', 'MODERATOR', 'COMPLIANCE', 'FINANCE', 'ADMIN']}, {name: 'password', label: 'Password (leave empty to email a code)', type: 'password'}], 'Create', async v => {
+        {name: 'role', label: 'Role', options: ['USER', 'SPONSOR', 'MODERATOR', 'COMPLIANCE', 'FINANCE', 'ADMIN']}, {name: 'password', label: 'Password (leave empty to email a code)', type: 'password'}], 'Create', async v => {
         await api('auth', 'POST', '/api/v1/admin/users', v); toast('Created'); await load(); })];
   }},
   {title: 'Settings', admin: true, sub: 'Changes apply immediately.', render: async () => {

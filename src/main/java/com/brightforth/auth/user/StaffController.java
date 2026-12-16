@@ -120,6 +120,7 @@ public class StaffController {
         u.name = u.firstName + " " + u.lastName;
         u.country = req.country();
         u.role = req.role() == null || req.role().isBlank() ? "USER" : oneOf(req.role(), Roles.ALL);
+        if ("SPONSOR".equals(u.role)) u.sponsorStatus = "APPROVED";
         for (int i = 0; i < 20 && u.username == null; i++) {
             String candidate = Usernames.generate(u.firstName, null, u.lastName);
             if (!mongo.exists(Query.query(Criteria.where("username").is(candidate)), User.class)) u.username = candidate;
@@ -178,7 +179,10 @@ public class StaffController {
     public Map<String, Object> role(Principal me, @PathVariable String id, @Valid @RequestBody RoleChange req, HttpServletRequest http) {
         notSelf(me, id, "change your own role");
         User u = load(id);
+        String before = u.role;
         u.role = oneOf(req.role(), Roles.ALL);
+        if ("SPONSOR".equals(u.role)) u.sponsorStatus = "APPROVED";
+        else if ("SPONSOR".equals(before) && "USER".equals(u.role)) u.sponsorStatus = "NONE";
         mongo.save(u);
         sessions.endAll(id);
         audit.record(me.getName(), "user.role:" + u.role, id, http.getRemoteAddr());
@@ -206,7 +210,12 @@ public class StaffController {
             u.kycStatus = oneOf(req.kycStatus(), List.of("NONE", "PENDING", "VERIFIED", "REJECTED"));
             if ("NONE".equals(u.kycStatus) || "REJECTED".equals(u.kycStatus)) u.idHash = null;
         }
-        if (given(req.sponsorStatus())) u.sponsorStatus = oneOf(req.sponsorStatus(), List.of("NONE", "PENDING", "APPROVED", "REJECTED"));
+        if (given(req.sponsorStatus())) {
+            u.sponsorStatus = oneOf(req.sponsorStatus(), List.of("NONE", "PENDING", "APPROVED", "REJECTED"));
+            boolean approved = "APPROVED".equals(u.sponsorStatus);
+            if (approved && "USER".equals(u.role)) u.role = "SPONSOR";
+            else if (!approved && "SPONSOR".equals(u.role)) u.role = "USER";
+        }
         audit.record(me.getName(), "user.verification:" + u.kycStatus + "/" + u.sponsorStatus, id, http.getRemoteAddr());
         return view(mongo.save(u));
     }

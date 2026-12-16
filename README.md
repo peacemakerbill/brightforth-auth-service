@@ -26,6 +26,7 @@
 | Role | Can do, on top of what every user can |
 |---|---|
 | `USER` | Nothing extra |
+| `SPONSOR` | A user whose sponsor application was approved. No staff powers, no forced 2FA |
 | `MODERATOR` | Read and dismiss reports, take down posts |
 | `COMPLIANCE` | Decide identity checks, sponsor applications and campaign approvals |
 | `FINANCE` | Withdrawals, creditor payouts, milestone releases, campaign refunds |

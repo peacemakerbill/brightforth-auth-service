@@ -65,7 +65,7 @@ public class SecondStep {
     }
 
     boolean setupRequired(User u) {
-        return !"USER".equals(u.role) && !u.totpEnabled && settings.on("staff.2fa.required");
+        return !"USER".equals(u.role) && !"SPONSOR".equals(u.role) && !u.totpEnabled && settings.on("staff.2fa.required");
     }
 
     /** Staff powers are withheld until two-factor is on. */

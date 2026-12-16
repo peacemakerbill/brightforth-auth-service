@@ -87,6 +87,9 @@ public class AuthController {
         firstAdmin();
         kycReady = checkPeppers();
         normalizeStoredPhones();
+        // People approved as sponsors before the SPONSOR role existed.
+        mongo.updateMulti(Query.query(Criteria.where("role").is("USER").and("sponsorStatus").is("APPROVED")),
+                org.springframework.data.mongodb.core.query.Update.update("role", "SPONSOR"), User.class);
         // Accounts created before usernames existed get one now.
         for (User u : mongo.find(Query.query(Criteria.where("username").exists(false)), User.class)) {
             if (u.firstName == null && u.name != null) {

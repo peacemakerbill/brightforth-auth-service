@@ -52,6 +52,7 @@ public class ReviewController {
         User u = load(id);
         if (!"PENDING".equals(u.sponsorStatus)) throw new ResponseStatusException(HttpStatus.CONFLICT, "Nothing pending for this user");
         u.sponsorStatus = d.approve() ? "APPROVED" : "REJECTED";
+        if (d.approve() && "USER".equals(u.role)) u.role = "SPONSOR";
         audit.record(me.getName(), d.approve() ? "sponsor.approve" : "sponsor.reject", id, http.getRemoteAddr());
         return accounts.view(mongo.save(u));
     }
