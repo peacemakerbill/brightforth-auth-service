@@ -15,6 +15,18 @@
 
 <img src="docs/assets/divider.svg" width="100%" alt=""/>
 
+## Roles
+
+| Role | Can do, on top of what every user can |
+|---|---|
+| `USER` | Nothing extra |
+| `MODERATOR` | Read and dismiss reports, take down posts |
+| `COMPLIANCE` | Decide identity checks, sponsor applications and campaign approvals |
+| `FINANCE` | Withdrawals, creditor payouts, milestone releases, campaign refunds |
+| `ADMIN` | Everything, including user management, roles, settings and the audit log |
+
+Roles are enforced in the `SecurityConfig` of each service. Changing a role signs the user out; a token already issued stays valid for up to 15 minutes.
+
 ## <img src="docs/assets/icons/target.svg" width="30" height="30" align="top" alt=""/> At a glance
 
 The front door of Brightforth. It registers people, generates their usernames, signs them in, holds their private details and runs the identity verification that gates campaign creation.

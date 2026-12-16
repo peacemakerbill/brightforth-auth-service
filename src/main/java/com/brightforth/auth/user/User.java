@@ -27,6 +27,10 @@ public class User {
     public String dateOfBirth;
     public String passwordHash;
     public String role = "USER";
+    /** ACTIVE (or null), DEACTIVATED, SUSPENDED, BANNED, ARCHIVED */
+    public String status;
+    public String statusReason;
+    public java.util.Date suspendedUntil;
     /** NONE, PENDING, VERIFIED, REJECTED */
     public String kycStatus = "NONE";
     public String idType;

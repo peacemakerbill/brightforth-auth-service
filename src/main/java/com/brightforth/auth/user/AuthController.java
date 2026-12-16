@@ -69,8 +69,9 @@ public class AuthController {
     private final PasswordResets resets;
     private final Audit audit;
     private final Mailer mailer;
+    private final Settings settings;
 
-    public AuthController(MongoTemplate mongo, @Value("${jwt.private-key}") String privateKey,
+    public AuthController(MongoTemplate mongo, Settings settings, @Value("${jwt.private-key}") String privateKey,
                           @Value("${kyc.hash-pepper}") String pepper,
                           @Value("${kyc.hash-pepper-previous:}") String previousPeppers,
                           @Value("${kyc.keyring-file:.kyc-keyring}") String keyringFile,
@@ -80,6 +81,7 @@ public class AuthController {
                           @Value("${mail.log-codes:true}") boolean mailLogCodes,
                           @Value("${admin.email}") String adminEmail, @Value("${admin.password}") String adminPassword) {
         this.mongo = mongo;
+        this.settings = settings;
         this.jwtKey = JwtKeys.privateKey(privateKey);
         this.throttle = new LoginThrottle(new MongoThrottleStore(mongo), java.time.Clock.systemUTC());
         this.kycHasher = new KycHasher(pepper, previousPeppers, java.nio.file.Path.of(keyringFile));
@@ -169,6 +171,7 @@ public class AuthController {
 
     @PostMapping("/api/v1/auth/register")
     public Map<String, Object> register(@Valid @RequestBody Register req) {
+        settings.require("registration.enabled", "New registrations are closed at the moment");
         User u = new User();
         u.email = req.email().toLowerCase(Locale.ROOT); u.phone = phone(req.phone(), req.country());
         if (mongo.exists(Query.query(Criteria.where("email").is(u.email)), User.class)) {
@@ -252,6 +255,7 @@ public class AuthController {
         User u = mongo.findOne(Query.query(Criteria.where("email").is(email)), User.class);
         if (u == null || !bcrypt.matches(req.password(), u.passwordHash)) throw bad();
         succeeded.run();
+        requireActive(u);
         return session(u);
     }
 
@@ -260,6 +264,7 @@ public class AuthController {
         Sessions.Renewed r = sessions.renew(req.refreshToken());
         User u = mongo.findById(r.userId(), User.class);
         if (u == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Your session has ended. Sign in again");
+        requireActive(u);
         return tokens(u, r.refreshToken());
     }
 
@@ -337,6 +342,7 @@ public class AuthController {
         if ("VERIFIED".equals(u.kycStatus) || "PENDING".equals(u.kycStatus)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Your verification is already " + u.kycStatus.toLowerCase(Locale.ROOT));
         }
+        settings.require("kyc.enabled", "Identity verification is paused at the moment");
         if (!kycReady) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Identity verification is temporarily unavailable");
         List<String> hashes = kycHasher.hashes(req.country() + ":" + req.idType() + ":" + req.idNumber().replaceAll("[^A-Za-z0-9]", ""));
         if (mongo.exists(Query.query(Criteria.where("idHash").in(hashes).and("_id").ne(u.id)), User.class)) {
@@ -354,6 +360,7 @@ public class AuthController {
         User u = load(me.getName());
         if (!"VERIFIED".equals(u.kycStatus)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Verify your identity first");
         if ("APPROVED".equals(u.sponsorStatus)) return view(u);
+        settings.require("sponsors.enabled", "Sponsor applications are closed at the moment");
         u.sponsorStatus = "PENDING";
         return view(mongo.save(u));
     }
@@ -390,6 +397,18 @@ public class AuthController {
         User u = load(id);
         return Map.of("id", u.id, "name", u.name, "role", u.role,
                 "kycStatus", u.kycStatus, "sponsorStatus", u.sponsorStatus);
+    }
+
+    static void requireActive(User u) {
+        String s = u.status == null ? "ACTIVE" : u.status;
+        if ("ACTIVE".equals(s)) return;
+        if ("SUSPENDED".equals(s) && u.suspendedUntil != null && u.suspendedUntil.before(new Date())) return;
+        String why = u.statusReason == null ? "" : ": " + u.statusReason;
+        throw new ResponseStatusException(HttpStatus.FORBIDDEN, switch (s) {
+            case "SUSPENDED" -> "Your account is suspended" + why;
+            case "BANNED" -> "Your account has been banned" + why;
+            default -> "Your account is not active. Contact support" + why;
+        });
     }
 
     private User load(String id) {

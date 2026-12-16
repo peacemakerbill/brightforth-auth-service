@@ -30,18 +30,55 @@ boot('auth', [
   {title: 'Change password', sub: 'Signs out your other devices.', render: () =>
     form('Password', [{name: 'currentPassword', label: 'Current password', type: 'password'}, {name: 'newPassword', label: 'New password (10+ characters)', type: 'password'}],
       'Change password', async v => { adopt(await api('auth', 'POST', '/api/v1/auth/password/change', v)); toast('Password changed'); })},
+  {title: 'Users', admin: true, sub: 'Search, create and manage accounts.', render: () => {
+    const out = h('div', {});
+    const act = fn => async () => { await fn(); toast('Done'); await load(); };
+    const q = h('input', {placeholder: 'Name, email, phone or username'});
+    async function load() {
+      const r = await api('auth', 'GET', '/api/v1/admin/users?q=' + encodeURIComponent(q.value));
+      out.replaceChildren(h('p', {class: 'muted'}, `${r.total} accounts`), ...r.items.map(u => {
+        const base = '/api/v1/admin/users/' + u.id;
+        const role = h('select', {}, ['USER', 'MODERATOR', 'COMPLIANCE', 'FINANCE', 'ADMIN'].map(x => h('option', {value: x}, x)));
+        role.value = u.role;
+        role.addEventListener('change', () => attempt(act(() => api('auth', 'PUT', base + '/role', {role: role.value}))));
+        const st = (label, status) => btn(label, act(() => api('auth', 'PUT', base + '/status', {status, reason: status === 'ACTIVE' ? '' : (prompt('Reason (shown to the user)') || '')})), status === 'ACTIVE' ? '' : 'red');
+        return h('div', {class: 'card'}, h('h3', {}, `${u.name}  [${u.status}]`), h('p', {class: 'text muted'}, `${u.email}\n${u.phone}\nIdentity: ${u.kycStatus}   Sponsor: ${u.sponsorStatus}`),
+          h('div', {class: 'row'}, role, u.status === 'ACTIVE' ? [st('Suspend', 'SUSPENDED'), st('Ban', 'BANNED'), st('Deactivate', 'DEACTIVATED'), st('Archive', 'ARCHIVED')] : st('Activate', 'ACTIVE'),
+            btn('Send reset code', act(() => api('auth', 'POST', base + '/password-reset', {}))), btn('Sign out everywhere', act(() => api('auth', 'POST', base + '/logout', {})))));
+      }));
+    }
+    attempt(load);
+    return [h('div', {class: 'row'}, q, btn('Search', load)), out,
+      form('Create an account', [{name: 'firstName', label: 'First name'}, {name: 'lastName', label: 'Last name'}, {name: 'email', label: 'Email', type: 'email'}, {name: 'phone', label: 'Phone'}, {name: 'country', label: 'Country code', value: 'KE'},
+        {name: 'role', label: 'Role', options: ['USER', 'MODERATOR', 'COMPLIANCE', 'FINANCE', 'ADMIN']}, {name: 'password', label: 'Password (leave empty to email a code)', type: 'password'}], 'Create', async v => {
+        await api('auth', 'POST', '/api/v1/admin/users', v); toast('Created'); await load(); })];
+  }},
+  {title: 'Settings', admin: true, sub: 'Changes apply immediately.', render: async () => {
+    const rows = await api('auth', 'GET', '/api/v1/admin/settings');
+    return rows.map(s => {
+      let input;
+      if (s.type === 'boolean') input = h('select', {}, ['On', 'Off'].map(x => h('option', {value: x}, x)));
+      else if (s.type === 'choice') input = h('select', {}, s.options.map(x => h('option', {value: x}, x)));
+      else input = h('input', {type: s.type === 'number' ? 'number' : 'text'});
+      input.value = s.type === 'boolean' ? (s.value ? 'On' : 'Off') : s.value;
+      const value = () => s.type === 'boolean' ? input.value === 'On' : s.type === 'number' ? parseInt(input.value, 10) : input.value;
+      return h('div', {class: 'card'}, h('h3', {}, s.label), h('p', {class: 'muted'}, s.key), h('div', {class: 'row'}, input,
+        btn('Save', async () => { await api('auth', 'PUT', '/api/v1/admin/settings/' + s.key, {value: value()}); toast('Saved'); }),
+        btn('Default', async () => { await api('auth', 'DELETE', '/api/v1/admin/settings/' + s.key); refresh(); }, 'alt')));
+    });
+  }},
   {title: 'Audit log', admin: true, sub: 'Who did what, newest first.', render: async () => {
     const rows = await api('auth', 'GET', '/api/v1/admin/audit');
     if (!rows.length) return empty('Nothing recorded yet.');
     return rows.map(a => h('div', {class: 'card'}, h('h3', {}, a.action), h('p', {class: 'text muted'}, `${a.at}\nBy: ${a.actor}\nOn: ${a.target}\nFrom: ${a.ip}`)));
   }},
-  {title: 'KYC queue', admin: true, sub: 'Identity checks waiting for a decision.', render: async () => {
+  {title: 'KYC queue', admin: true, roles: ['COMPLIANCE'], sub: 'Identity checks waiting for a decision.', render: async () => {
     const rows = await api('auth', 'GET', '/api/v1/admin/kyc');
     if (!rows.length) return empty('Nothing waiting.');
     return rows.map(u => h('div', {class: 'card'}, h('h3', {}, `${u.name}  (${u.idType})`), h('p', {class: 'text muted'}, `${u.email}\nDocument: ${u.documentUrl}\nSelfie: ${u.selfieUrl}`),
       h('div', {class: 'row'}, ...[true, false].map(ok => btn(ok ? 'Approve' : 'Reject', async () => { await api('auth', 'POST', `/api/v1/admin/kyc/${u.id}/decision`, {approve: ok}); refresh(); }, ok ? '' : 'red')))));
   }},
-  {title: 'Sponsor decisions', admin: true, sub: 'Approve or reject a sponsor application by user ID.', render: () =>
+  {title: 'Sponsor decisions', admin: true, roles: ['COMPLIANCE'], sub: 'Approve or reject a sponsor application by user ID.', render: () =>
     form('Decision', [{name: 'id', label: 'User ID'}, {name: 'decision', label: 'Decision', options: ['Approve', 'Reject']}], 'Submit', async v => {
       await api('auth', 'POST', `/api/v1/admin/sponsors/${encodeURIComponent(v.id)}/decision`, {approve: v.decision === 'Approve'}); toast('Done'); })},
 ]);

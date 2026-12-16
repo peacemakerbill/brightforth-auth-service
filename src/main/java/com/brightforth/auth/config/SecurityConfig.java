@@ -57,8 +57,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/console", "/console/", "/console/*").permitAll()
                 .requestMatchers("/health", "/error", "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout", "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset").permitAll()
                 .requestMatchers("/internal/**").hasRole("INTERNAL")
+                .requestMatchers("/api/v1/admin/kyc/**", "/api/v1/admin/sponsors/**").hasAnyRole("COMPLIANCE", "ADMIN")
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
-                .anyRequest().hasAnyRole("USER", "ADMIN"))
+                .anyRequest().hasAnyRole("USER", "MODERATOR", "COMPLIANCE", "FINANCE", "ADMIN"))
             .exceptionHandling(e -> e
                 .authenticationEntryPoint((req, res, ex) -> res.sendError(401))
                 .accessDeniedHandler((req, res, ex) -> res.sendError(403)))
@@ -88,7 +89,7 @@ public class SecurityConfig {
                 try {
                     Claims c = Jwts.parser().verifyWith(key).build().parseSignedClaims(header.substring(7)).getPayload();
                     String role = c.get("role", String.class);
-                    if ("USER".equals(role) || "ADMIN".equals(role)) set(c.getSubject(), role);
+                    if (role != null && java.util.List.of("USER", "MODERATOR", "COMPLIANCE", "FINANCE", "ADMIN").contains(role)) set(c.getSubject(), role);
                 } catch (RuntimeException ignored) {
                     SecurityContextHolder.clearContext();
                 }
