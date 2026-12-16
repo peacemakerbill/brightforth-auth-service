@@ -121,6 +121,8 @@ Values are read from the environment or from a `.env` file in the project root. 
 | `KYC_HASH_PEPPER_PREVIOUS` | Older peppers, comma separated. Only needed where `.kyc-keyring` does not persist, such as containers |
 | `ADMIN_EMAIL` | Email of the first admin, created on startup if no admin exists |
 | `ADMIN_PASSWORD` | Password of that first admin. Only read when the admin is created |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | SMTP settings for password reset emails |
+| `MAIL_LOG_CODES` | Prints reset codes in the log when `MAIL_HOST` is empty. Must be `false` in production |
 | `CONSOLE_ENABLED` | Serves the browser console at `/console`. Defaults to `true`, set `false` in production |
 
 
@@ -221,7 +223,7 @@ brightforth-auth-service
 |---|---|
 | Service exits on startup | `.env` exists and `JWT_PUBLIC_KEY` and `INTERNAL_API_KEY` are filled in. Read the last lines of the log |
 | Cannot connect to MongoDB | `systemctl status mongod` shows it running, and `mongosh --eval "rs.status().ok"` prints `1` |
-| 401 on every request | The token expired (2 hours), or `JWT_PUBLIC_KEY` differs from the auth service |
+| 401 on every request | The token expired (15 minutes, clients refresh it), or `JWT_PUBLIC_KEY` differs from the auth service |
 | CORS error in the browser | Your frontend origin is listed in `ALLOWED_ORIGINS` |
 | Port already in use | Find the process with `lsof -i :9101`, or set `SERVER_PORT` |
 

@@ -17,6 +17,9 @@
     },
     {
       "name": "console"
+    },
+    {
+      "name": "mail"
     }
   ],
   "properties": [
@@ -74,6 +77,42 @@
       "name": "console.enabled",
       "type": "java.lang.Boolean",
       "description": "Whether the browser console is served at /console. Turn off in production. Env: CONSOLE_ENABLED.",
+      "defaultValue": true
+    },
+    {
+      "name": "mail.host",
+      "type": "java.lang.String",
+      "description": "SMTP host for outgoing mail. Leave empty in development. Env: MAIL_HOST.",
+      "defaultValue": ""
+    },
+    {
+      "name": "mail.port",
+      "type": "java.lang.Integer",
+      "description": "SMTP port. Env: MAIL_PORT.",
+      "defaultValue": 587
+    },
+    {
+      "name": "mail.username",
+      "type": "java.lang.String",
+      "description": "SMTP username. Env: MAIL_USERNAME.",
+      "defaultValue": ""
+    },
+    {
+      "name": "mail.password",
+      "type": "java.lang.String",
+      "description": "SMTP password. Env: MAIL_PASSWORD.",
+      "defaultValue": ""
+    },
+    {
+      "name": "mail.from",
+      "type": "java.lang.String",
+      "description": "From address of outgoing mail. Env: MAIL_FROM.",
+      "defaultValue": "no-reply@brightforth.local"
+    },
+    {
+      "name": "mail.log-codes",
+      "type": "java.lang.Boolean",
+      "description": "Print password reset codes in the log when no SMTP host is set. Must be false in production. Env: MAIL_LOG_CODES.",
       "defaultValue": true
     }
   ]

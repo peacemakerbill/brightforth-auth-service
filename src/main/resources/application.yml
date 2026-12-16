@@ -35,5 +35,13 @@ admin:
   email: ${ADMIN_EMAIL:}
   password: ${ADMIN_PASSWORD:}
 
+mail:
+  host: ${MAIL_HOST:}
+  port: ${MAIL_PORT:587}
+  username: ${MAIL_USERNAME:}
+  password: ${MAIL_PASSWORD:}
+  from: ${MAIL_FROM:no-reply@brightforth.local}
+  log-codes: ${MAIL_LOG_CODES:true}
+
 console:
   enabled: ${CONSOLE_ENABLED:true}

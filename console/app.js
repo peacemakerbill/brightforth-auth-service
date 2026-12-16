@@ -7,8 +7,8 @@ const details = (u = {}) => [
   {name: 'postalCode', label: 'Postal code (optional)', value: u.postalCode}];
 window.signedOutExtras = start => [form('Create an account', [...details(), {name: 'email', label: 'Email', type: 'email'},
   {name: 'password', label: 'Password (10+ characters)', type: 'password'}], 'Register', async v => {
-    const r = await api('auth', 'POST', '/api/v1/auth/register', v);
-    store.token = r.token; store.user = r.user; start();
+    adopt(await api('auth', 'POST', '/api/v1/auth/register', v));
+    start();
   })];
 boot('auth', [
   {title: 'Profile', sub: 'Who you are on Brightforth.', render: async () => {
@@ -27,6 +27,14 @@ boot('auth', [
       'Submit for review', async v => { await api('auth', 'POST', '/api/v1/kyc', v); toast('Submitted'); show(0); })},
   {title: 'Become a sponsor', sub: 'Needs a verified identity.', render: () =>
     h('div', {class: 'card'}, h('p', {}, 'Current status: ' + store.user.sponsorStatus), btn('Apply', async () => { await api('auth', 'POST', '/api/v1/sponsor-applications', {}); toast('Application sent'); }))},
+  {title: 'Change password', sub: 'Signs out your other devices.', render: () =>
+    form('Password', [{name: 'currentPassword', label: 'Current password', type: 'password'}, {name: 'newPassword', label: 'New password (10+ characters)', type: 'password'}],
+      'Change password', async v => { adopt(await api('auth', 'POST', '/api/v1/auth/password/change', v)); toast('Password changed'); })},
+  {title: 'Audit log', admin: true, sub: 'Who did what, newest first.', render: async () => {
+    const rows = await api('auth', 'GET', '/api/v1/admin/audit');
+    if (!rows.length) return empty('Nothing recorded yet.');
+    return rows.map(a => h('div', {class: 'card'}, h('h3', {}, a.action), h('p', {class: 'text muted'}, `${a.at}\nBy: ${a.actor}\nOn: ${a.target}\nFrom: ${a.ip}`)));
+  }},
   {title: 'KYC queue', admin: true, sub: 'Identity checks waiting for a decision.', render: async () => {
     const rows = await api('auth', 'GET', '/api/v1/admin/kyc');
     if (!rows.length) return empty('Nothing waiting.');
