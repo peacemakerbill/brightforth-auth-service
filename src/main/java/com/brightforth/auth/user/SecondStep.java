@@ -39,10 +39,7 @@ public class SecondStep {
         }
     }
 
-    /** Social sign-in never asks for a one-time code. Someone who set up an authenticator app is still asked for that. */
-    void checkSocial(User u, String code) {
-        if (u.totpEnabled) check(u, code);
-    }
+    /** Called for password sign-in only; social sign-in asks for no code. Below: remembering devices. */
 
     /** Remembers the device. If the account has been used before, but never from this one, tells the owner. */
     void signedIn(User u, String userAgent, String ip) {
