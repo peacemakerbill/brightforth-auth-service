@@ -46,7 +46,7 @@ public class AuthController {
                           @NotBlank @Size(max = 80) String city, @Size(max = 80) String region,
                           @Size(max = 20) String postalCode,
                           @Pattern(regexp = "|\\d{4}-\\d{2}-\\d{2}", message = "must look like 1998-07-24") String dateOfBirth) {}
-    public record Login(@NotBlank String email, @NotBlank String password) {}
+    public record Login(@NotBlank String email, @NotBlank String password, String code) {}
     public record Kyc(@NotBlank @Pattern(regexp = "NATIONAL_ID|PASSPORT|DRIVING_LICENCE") String idType,
                       @NotBlank String idNumber, @NotBlank String country,
                       @NotBlank String documentUrl, @NotBlank String selfieUrl) {}
@@ -70,8 +70,9 @@ public class AuthController {
     private final Audit audit;
     private final Mailer mailer;
     private final Settings settings;
+    private final SecondStep secondStep;
 
-    public AuthController(MongoTemplate mongo, Settings settings, @Value("${jwt.private-key}") String privateKey,
+    public AuthController(MongoTemplate mongo, Settings settings, SecondStep secondStep, @Value("${jwt.private-key}") String privateKey,
                           @Value("${kyc.hash-pepper}") String pepper,
                           @Value("${kyc.hash-pepper-previous:}") String previousPeppers,
                           @Value("${kyc.keyring-file:.kyc-keyring}") String keyringFile,
@@ -82,6 +83,7 @@ public class AuthController {
                           @Value("${admin.email}") String adminEmail, @Value("${admin.password}") String adminPassword) {
         this.mongo = mongo;
         this.settings = settings;
+        this.secondStep = secondStep;
         this.jwtKey = JwtKeys.privateKey(privateKey);
         this.throttle = new LoginThrottle(new MongoThrottleStore(mongo), java.time.Clock.systemUTC());
         this.kycHasher = new KycHasher(pepper, previousPeppers, java.nio.file.Path.of(keyringFile));
@@ -205,6 +207,7 @@ public class AuthController {
                 && mongo.exists(Query.query(Criteria.where("phone").is(newPhone)), User.class)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "That phone number is already registered");
         }
+        if (!newPhone.equals(u.phone)) u.phoneVerified = false;
         u.phone = newPhone;
         apply(u, req.firstName(), req.middleName(), req.lastName(), req.country(), req.address1(),
                 req.address2(), req.city(), req.region(), req.postalCode(), req.dateOfBirth());
@@ -254,8 +257,9 @@ public class AuthController {
         }
         User u = mongo.findOne(Query.query(Criteria.where("email").is(email)), User.class);
         if (u == null || !bcrypt.matches(req.password(), u.passwordHash)) throw bad();
-        succeeded.run();
         requireActive(u);
+        secondStep.check(u, req.code());
+        succeeded.run();
         return session(u);
     }
 
@@ -429,6 +433,9 @@ public class AuthController {
         v.put("country", u.country); v.put("address1", u.address1); v.put("address2", u.address2);
         v.put("city", u.city); v.put("region", u.region); v.put("postalCode", u.postalCode);
         v.put("dateOfBirth", u.dateOfBirth);
+        v.put("emailVerified", u.emailVerified); v.put("phoneVerified", u.phoneVerified);
+        v.put("otpChannel", u.otpChannel); v.put("loginCode", u.loginCode);
+        v.put("totpEnabled", u.totpEnabled); v.put("mfaSetupRequired", secondStep.setupRequired(u));
         v.put("role", u.role); v.put("kycStatus", u.kycStatus); v.put("sponsorStatus", u.sponsorStatus);
         return v;
     }
@@ -438,7 +445,7 @@ public class AuthController {
     }
 
     private Map<String, Object> tokens(User u, String refreshToken) {
-        String token = Jwts.builder().subject(u.id).claim("role", u.role).issuedAt(new Date())
+        String token = Jwts.builder().subject(u.id).claim("role", secondStep.effectiveRole(u)).issuedAt(new Date())
                 .expiration(Date.from(Instant.now().plus(Duration.ofMinutes(15)))).signWith(jwtKey, Jwts.SIG.RS256).compact();
         return Map.of("token", token, "refreshToken", refreshToken, "expiresIn", 900, "user", view(u));
     }

@@ -114,6 +114,21 @@
       "type": "java.lang.Boolean",
       "description": "Print password reset codes in the log when no SMTP host is set. Must be false in production. Env: MAIL_LOG_CODES.",
       "defaultValue": true
+    },
+    {
+      "name": "sms.api-key",
+      "type": "java.lang.String",
+      "description": "Africa's Talking API key. Empty means SMS codes are printed in the log when mail.log-codes is true."
+    },
+    {
+      "name": "sms.username",
+      "type": "java.lang.String",
+      "description": "Africa's Talking username. Use sandbox for testing."
+    },
+    {
+      "name": "sms.sender-id",
+      "type": "java.lang.String",
+      "description": "Optional Africa's Talking sender ID shown on outgoing SMS."
     }
   ]
 }

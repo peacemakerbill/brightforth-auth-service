@@ -30,6 +30,19 @@ boot('auth', [
   {title: 'Change password', sub: 'Signs out your other devices.', render: () =>
     form('Password', [{name: 'currentPassword', label: 'Current password', type: 'password'}, {name: 'newPassword', label: 'New password (10+ characters)', type: 'password'}],
       'Change password', async v => { adopt(await api('auth', 'POST', '/api/v1/auth/password/change', v)); toast('Password changed'); })},
+  {title: 'Security', sub: 'Verification, one-time codes and two-factor.', render: () => {
+    const base = '/api/v1/auth/security';
+    const done = async () => { toast('Done'); store.token = null; const r = await api('auth', 'POST', '/api/v1/auth/refresh', {refreshToken: store.refresh}); adopt(r); refresh(); };
+    const verify = what => async () => { await api('auth', 'POST', `${base}/verify/${what}/send`, {}); const code = prompt('Code we sent to your ' + what); if (!code) return; await api('auth', 'POST', `${base}/verify/${what}/confirm`, {code}); await done(); };
+    const u = store.user;
+    return [h('div', {class: 'card'}, h('h3', {}, 'Verification'), h('p', {}, `Email: ${u.emailVerified ? 'verified' : 'not verified'}   Phone: ${u.phoneVerified ? 'verified' : 'not verified'}`), h('div', {class: 'row'}, btn('Verify email', verify('email')), btn('Verify phone', verify('phone')))),
+      h('div', {class: 'card'}, h('h3', {}, 'One-time codes'), h('div', {class: 'row'}, btn('Send by email', async () => { await api('auth', 'PUT', base, {otpChannel: 'EMAIL'}); await done(); }), btn('Send by SMS', async () => { await api('auth', 'PUT', base, {otpChannel: 'SMS'}); await done(); }),
+        btn(u.loginCode ? 'Stop asking for a code at sign-in' : 'Ask for a code at sign-in', async () => { await api('auth', 'PUT', base, {loginCode: !u.loginCode}); await done(); }))),
+      h('div', {class: 'card'}, h('h3', {}, 'Authenticator app: ' + (u.totpEnabled ? 'on' : 'off')), h('div', {class: 'row'}, u.totpEnabled
+        ? btn('Turn off', async () => { const code = prompt('Code from your app, or a backup code'); if (!code) return; await api('auth', 'POST', base + '/2fa/disable', {code}); await done(); }, 'red')
+        : btn('Turn on', async () => { const s = await api('auth', 'POST', base + '/2fa/setup', {}); const code = prompt('Add this setup key to your authenticator app, then type the 6-digit code it shows:\n\n' + s.secret); if (!code) return;
+            const r = await api('auth', 'POST', base + '/2fa/enable', {code}); alert('Backup codes. Save them now:\n\n' + r.backupCodes.join('\n')); await done(); })))];
+  }},
   {title: 'Users', admin: true, sub: 'Search, create and manage accounts.', render: () => {
     const out = h('div', {});
     const act = fn => async () => { await fn(); toast('Done'); await load(); };

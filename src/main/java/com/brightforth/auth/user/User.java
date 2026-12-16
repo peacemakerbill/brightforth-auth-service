@@ -30,6 +30,16 @@ public class User {
     /** ACTIVE (or null), DEACTIVATED, SUSPENDED, BANNED, ARCHIVED */
     public String status;
     public String statusReason;
+    public boolean emailVerified;
+    public boolean phoneVerified;
+    /** EMAIL or SMS. Null means the admin's default. */
+    public String otpChannel;
+    public boolean loginCode;
+    public boolean totpEnabled;
+    public String totpSecret;
+    public String totpPending;
+    public long totpLastStep;
+    public java.util.List<String> backupCodes;
     public java.util.Date suspendedUntil;
     /** NONE, PENDING, VERIFIED, REJECTED */
     public String kycStatus = "NONE";

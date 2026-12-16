@@ -45,3 +45,7 @@ mail:
 
 console:
   enabled: ${CONSOLE_ENABLED:true}
+sms:
+  api-key: ${SMS_API_KEY:}
+  username: ${SMS_USERNAME:sandbox}
+  sender-id: ${SMS_SENDER_ID:}

@@ -165,10 +165,12 @@ public class StaffController {
     }
 
     private void emailChanged(User u) {
+        u.emailVerified = false;
         // hook:email-changed
     }
 
     private void phoneChanged(User u) {
+        u.phoneVerified = false;
         // hook:phone-changed
     }
 
@@ -233,6 +235,25 @@ public class StaffController {
         sessions.endAll(id);
         audit.record(me.getName(), "user.logout", id, http.getRemoteAddr());
         return Map.of("message", "Signed out on every device");
+    }
+
+    @DeleteMapping("/users/{id}/2fa")
+    public Map<String, String> resetTwoFactor(Principal me, @PathVariable String id, HttpServletRequest http) {
+        User u = load(id);
+        u.totpEnabled = false; u.totpSecret = null; u.totpPending = null; u.backupCodes = null;
+        mongo.save(u);
+        sessions.endAll(id);
+        audit.record(me.getName(), "user.2fa.reset", id, http.getRemoteAddr());
+        return Map.of("message", "Two-factor was reset. They can set it up again after signing in");
+    }
+
+    @PutMapping("/users/{id}/otp-channel")
+    public Map<String, Object> otpChannel(Principal me, @PathVariable String id, @RequestBody Map<String, String> body, HttpServletRequest http) {
+        User u = load(id);
+        String c = body.getOrDefault("channel", "");
+        u.otpChannel = c.isEmpty() ? null : oneOf(c, List.of("EMAIL", "SMS"));
+        audit.record(me.getName(), "user.otp-channel:" + c, id, http.getRemoteAddr());
+        return view(mongo.save(u));
     }
 
     @DeleteMapping("/users/{id}")

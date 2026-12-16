@@ -28,6 +28,22 @@ final class Mailer {
         sender.getJavaMailProperties().setProperty("mail.smtp.starttls.enable", "true");
     }
 
+    boolean configured() {
+        return sender != null;
+    }
+
+    void send(String to, String subject, String text) {
+        SimpleMailMessage m = new SimpleMailMessage();
+        m.setFrom(from);
+        m.setTo(to);
+        m.setSubject(subject);
+        m.setText(text);
+        CompletableFuture.runAsync(() -> sender.send(m)).exceptionally(e -> {
+            System.err.println("Could not send an email: " + e);
+            return null;
+        });
+    }
+
     void passwordReset(String email, String code) {
         if (sender == null) {
             if (logCodes) System.out.println("PASSWORD RESET CODE for " + email + ": " + code);
