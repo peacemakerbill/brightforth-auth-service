@@ -162,7 +162,7 @@ public class SocialLoginController {
             }
         }
         AuthController.requireActive(u);
-        secondStep.check(u, req.details() == null ? null : req.details().get("code"));
+        secondStep.checkSocial(u, req.details() == null ? null : req.details().get("code"));
         if (mongo.remove(Query.query(Criteria.where("_id").is(flow.get("_id"))), COLLECTION).getDeletedCount() != 1) throw bad("Start the sign-in again");
         secondStep.signedIn(u, http.getHeader("User-Agent"), http.getRemoteAddr());
         return accounts.session(u);

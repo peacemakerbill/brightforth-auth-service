@@ -242,15 +242,17 @@ public class AuthController {
 
     @PostMapping("/api/v1/auth/login")
     public Map<String, Object> login(@Valid @RequestBody Login req, HttpServletRequest http) {
-        String email = req.email().toLowerCase(Locale.ROOT);
+        // The "email" field takes an email address or a username. Usernames never contain @.
+        String typed = req.email().trim().toLowerCase(Locale.ROOT);
+        User u = mongo.findOne(Query.query(Criteria.where(typed.contains("@") ? "email" : "username").is(typed)), User.class);
         Runnable succeeded;
         try {
-            succeeded = throttle.begin(email, http.getRemoteAddr());
+            // Counted against the account, so switching between email and username gives no extra guesses.
+            succeeded = throttle.begin(u == null ? typed : u.email, http.getRemoteAddr());
         } catch (LoginThrottle.TooMany e) {
             String wait = e.seconds < 120 ? e.seconds + " seconds" : (e.seconds + 59) / 60 + " minutes";
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many attempts. Try again in " + wait);
         }
-        User u = mongo.findOne(Query.query(Criteria.where("email").is(email)), User.class);
         if (u == null || !bcrypt.matches(req.password(), u.passwordHash)) throw bad();
         requireActive(u);
         secondStep.check(u, req.code());
@@ -337,7 +339,7 @@ public class AuthController {
     }
 
     private ResponseStatusException bad() {
-        return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong email or password");
+        return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Wrong email, username or password");
     }
 
     Map<String, Object> view(User u) {
