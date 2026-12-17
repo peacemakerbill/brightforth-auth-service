@@ -43,6 +43,7 @@ Generated from the controllers. Request and response bodies are in the Postman c
 | `POST` | `/api/v1/kyc` |
 | `POST` | `/api/v1/sponsor-applications` |
 | `GET` | `/internal/users/{id}` |
+| `GET` | `/internal/users/{id}/contact` |
 
 ## ConsoleController
 

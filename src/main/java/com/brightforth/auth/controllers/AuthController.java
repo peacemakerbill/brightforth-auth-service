@@ -384,6 +384,24 @@ public class AuthController {
                 "kycStatus", u.kycStatus, "sponsorStatus", u.sponsorStatus);
     }
 
+    /**
+     * For the wallet only: who owns a wallet, so a customer can pay the paybill with their phone number as the account number.
+     * The status is what the account is right now, so a suspension that has run out reads as ACTIVE.
+     */
+    @GetMapping("/internal/users/{id}/contact")
+    public Map<String, Object> internalContact(@PathVariable String id) {
+        User u = load(id);
+        String status = u.status == null ? "ACTIVE" : u.status;
+        if ("SUSPENDED".equals(status) && u.suspendedUntil != null && u.suspendedUntil.before(new Date())) status = "ACTIVE";
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("id", u.id);
+        out.put("name", u.name == null ? "" : u.name);
+        out.put("phone", u.phone);
+        out.put("phoneVerified", u.phoneVerified);
+        out.put("status", status);
+        return out;
+    }
+
     public static void requireActive(User u) {
         String s = u.status == null ? "ACTIVE" : u.status;
         if ("ACTIVE".equals(s)) return;
