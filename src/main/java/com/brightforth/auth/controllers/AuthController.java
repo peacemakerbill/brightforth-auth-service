@@ -395,11 +395,62 @@ public class AuthController {
         if ("SUSPENDED".equals(status) && u.suspendedUntil != null && u.suspendedUntil.before(new Date())) status = "ACTIVE";
         Map<String, Object> out = new java.util.LinkedHashMap<>();
         out.put("id", u.id);
+        out.put("email", u.email);
         out.put("name", u.name == null ? "" : u.name);
         out.put("phone", u.phone);
         out.put("phoneVerified", u.phoneVerified);
         out.put("status", status);
         return out;
+    }
+
+    /** For the wallet, which is keyed by email: a person's name parts and state. Answers 404 when nobody has this email. */
+    @GetMapping("/internal/users/{email}/details")
+    public Map<String, Object> internalDetails(@PathVariable String email) {
+        User u = byEmail(email);
+        if (u == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found");
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("id", u.id);
+        out.put("email", u.email);
+        out.put("role", u.role);
+        out.put("active", isActive(u));
+        out.put("verified", u.emailVerified);
+        out.put("firstName", u.firstName);
+        out.put("middleName", u.middleName);
+        out.put("lastName", u.lastName);
+        out.put("fullName", u.name == null ? "" : u.name);
+        return out;
+    }
+
+    /** For the wallet, before it accepts a paybill payment: whether this email belongs to a live, verified account. */
+    @GetMapping("/internal/users/validate-email/{email}")
+    public Map<String, Object> internalValidateEmail(@PathVariable String email) {
+        User u = byEmail(email);
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        String reason = u == null ? "NOT_FOUND" : !isActive(u) ? "INACTIVE" : !u.emailVerified ? "NOT_VERIFIED" : null;
+        out.put("valid", reason == null);
+        out.put("reason", reason == null ? "OK" : reason);
+        return out;
+    }
+
+    /** For the wallet's staff clean-up: everyone who holds one of these roles. */
+    @GetMapping("/internal/users/by-roles")
+    public List<Map<String, Object>> internalByRoles(@RequestParam List<String> roles) {
+        return mongo.find(Query.query(Criteria.where("role").in(roles)), User.class).stream().<Map<String, Object>>map(u -> {
+            Map<String, Object> m = new java.util.LinkedHashMap<>();
+            m.put("id", u.id);
+            m.put("email", u.email);
+            m.put("role", u.role);
+            return m;
+        }).toList();
+    }
+
+    private User byEmail(String email) {
+        return mongo.findOne(Query.query(Criteria.where("email").is(email.trim().toLowerCase(Locale.ROOT))), User.class);
+    }
+
+    private static boolean isActive(User u) {
+        String s = u.status == null ? "ACTIVE" : u.status;
+        return "ACTIVE".equals(s) || ("SUSPENDED".equals(s) && u.suspendedUntil != null && u.suspendedUntil.before(new Date()));
     }
 
     public static void requireActive(User u) {
