@@ -35,6 +35,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 public class Push {
     public record Device(String token) {}
+    public record Fanout(java.util.List<String> userIds, String title, String body) {}
 
     private static final String COLLECTION = "push_tokens";
     private final MongoTemplate mongo;
@@ -54,6 +55,20 @@ public class Push {
         if (token.isEmpty() || token.length() > 4096) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "That device token is not valid");
         mongo.upsert(Query.query(Criteria.where("_id").is(token)), Update.update("userId", me.getName()).set("at", new Date()), COLLECTION);
         return Map.of("message", "Saved");
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/api/v1/auth/security/push")
+    public Map<String, String> unregister(Principal me, @RequestBody Device body) {
+        mongo.remove(Query.query(Criteria.where("_id").is(String.valueOf(body.token())).and("userId").is(me.getName())), COLLECTION);
+        return Map.of("message", "Removed");
+    }
+
+    /** For the other services, for example a new message or an incoming call. */
+    @org.springframework.web.bind.annotation.PostMapping("/internal/push")
+    public Map<String, Integer> fanout(@RequestBody Fanout req) {
+        if (req.userIds() == null || req.title() == null || req.body() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "userIds, title and body are required");
+        for (String id : req.userIds()) notify(id, req.title(), req.body());
+        return Map.of("accepted", req.userIds().size());
     }
 
     /** Sends in the background. A failure here never stops a sign-in. */

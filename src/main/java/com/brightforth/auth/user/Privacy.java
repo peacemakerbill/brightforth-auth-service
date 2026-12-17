@@ -84,6 +84,6 @@ public class Privacy {
                 "backupCodes", "otpChannel", "statusReason", "suspendedUntil", "deleteAt")) up.unset(f);
         mongo.updateFirst(Query.query(Criteria.where("_id").is(u.id)), up, User.class);
         sessions.endAll(u.id);
-        for (String c : List.of("passkeys", "known_devices")) mongo.remove(Query.query(Criteria.where("userId").is(u.id)), c);
+        for (String c : List.of("passkeys", "known_devices", "push_tokens")) mongo.remove(Query.query(Criteria.where("userId").is(u.id)), c);
     }
 }
