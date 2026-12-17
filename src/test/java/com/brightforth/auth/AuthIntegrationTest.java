@@ -83,7 +83,7 @@ class AuthIntegrationTest {
     void forgotPasswordDoesNotRevealWhetherAnAccountExists() throws Exception {
         HttpResponse<String> r = call("POST", "/api/v1/auth/password/forgot", "{\"email\":\"nobody@example.invalid\"}");
         assertEquals(200, r.statusCode());
-        assertTrue(r.body().contains("If that email has an account"));
+        assertTrue(r.body().contains("If that account exists, a code is on its way"));
     }
 
     @Test
