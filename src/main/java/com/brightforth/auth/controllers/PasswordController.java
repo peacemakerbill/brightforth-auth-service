@@ -52,7 +52,7 @@ public class PasswordController {
                               @Value("${mail.host:}") String mailHost, @Value("${mail.port:587}") int mailPort,
                               @Value("${mail.username:}") String mailUser, @Value("${mail.password:}") String mailPassword,
                               @Value("${mail.from:no-reply@brightforth.local}") String mailFrom,
-                              @Value("${mail.log-codes:true}") boolean mailLogCodes) {
+                              @Value("${mail.log-codes:false}") boolean mailLogCodes) {
         this.mongo = mongo; this.accounts = accounts; this.otp = otp;
         this.throttle = new LoginThrottle(new MongoThrottleStore(mongo), java.time.Clock.systemUTC());
         this.sessions = new Sessions(mongo);

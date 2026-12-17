@@ -78,7 +78,7 @@ Paste the output into `.env`. Keep `jwt.pem` somewhere safe and out of git.
 
 ### 4. Point it at your database
 
-In `.env`, set all three values as above, and check the port in `MONGODB_URI`. The example file uses `27027`; for the MongoDB from step 2 it is:
+In `.env`, set all three values as above. `MONGODB_URI` already points at the MongoDB from step 2:
 
 ```
 MONGODB_URI=mongodb://localhost:27017/brightforth_auth?replicaSet=rs0&directConnection=true
@@ -108,12 +108,13 @@ Settings are read from environment variables, or from `.env` in the project root
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
-| `MONGODB_URI` | yes | `mongodb://localhost:27027/brightforth_auth?replicaSet=rs0&directConnection=true` | MongoDB connection string. Must be a replica set |
+| `MONGODB_URI` | yes | `mongodb://localhost:27017/brightforth_auth?replicaSet=rs0&directConnection=true` | MongoDB connection string. Must be a replica set |
 | `JWT_PUBLIC_KEY` | yes |  | RSA public key that verifies tokens. Base64 DER. Same value in all six services |
 | `INTERNAL_API_KEY` | yes |  | Key for service-to-service calls. At least 32 characters. Same value in all six services |
 | `SERVER_PORT` | no | `9101` | HTTP port |
 | `ALLOWED_ORIGINS` | production | `http://localhost:*,http://127.0.0.1:*` | Origins allowed by CORS, comma separated |
 | `CONSOLE_ENABLED` | no | `true` | Serves the test console at `/console`. **Set to `false` in production** |
+| `SOCIAL_SERVICE_URL` | production | `http://localhost:9102` | Base URL of the social service, for followers and following |
 | `JWT_PRIVATE_KEY` | yes |  | RSA private key that signs tokens. Base64 DER, PKCS#8 |
 | `KYC_HASH_PEPPER` | yes |  | At least 32 characters. Keys the hash of ID numbers |
 | `KYC_HASH_PEPPER_PREVIOUS` | no |  | Older peppers, comma separated. Needed after rotating where `.kyc-keyring` does not persist |
@@ -125,7 +126,7 @@ Settings are read from environment variables, or from `.env` in the project root
 | `MAIL_USERNAME` | production |  | SMTP user |
 | `MAIL_PASSWORD` | production |  | SMTP password |
 | `MAIL_FROM` | no | `no-reply@brightforth.local` | Sender address |
-| `MAIL_LOG_CODES` | no | `true` | Prints codes to the log when mail or SMS is not configured. **Set to `false` in production** |
+| `MAIL_LOG_CODES` | no | `false` | Prints codes to the log when mail or SMS is not configured. For local development only; `.env.example` turns it on |
 | `SMS_API_KEY` | no |  | Africa's Talking API key |
 | `SMS_USERNAME` | no | `sandbox` | Africa's Talking username |
 | `SMS_SENDER_ID` | no |  | Approved sender ID |

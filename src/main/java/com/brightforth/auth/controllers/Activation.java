@@ -47,7 +47,7 @@ public class Activation {
                       @Value("${mail.host:}") String mailHost, @Value("${mail.port:587}") int mailPort,
                       @Value("${mail.username:}") String mailUser, @Value("${mail.password:}") String mailPassword,
                       @Value("${mail.from:no-reply@brightforth.local}") String mailFrom,
-                      @Value("${mail.log-codes:true}") boolean logCodes,
+                      @Value("${mail.log-codes:false}") boolean logCodes,
                       @Value("${AUTH_PUBLIC_URL:http://localhost:9101}") String publicUrl) {
         this.mongo = mongo;
         this.settings = settings;

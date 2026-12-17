@@ -7,7 +7,7 @@ spring:
   config:
     import: "optional:file:.env[.properties]"
   mongodb:
-    uri: ${MONGODB_URI:mongodb://localhost:27027/brightforth_auth?replicaSet=rs0&directConnection=true}
+    uri: ${MONGODB_URI:mongodb://localhost:27017/brightforth_auth?replicaSet=rs0&directConnection=true}
   data:
     mongodb:
       auto-index-creation: true
@@ -41,7 +41,7 @@ mail:
   username: ${MAIL_USERNAME:}
   password: ${MAIL_PASSWORD:}
   from: ${MAIL_FROM:no-reply@brightforth.local}
-  log-codes: ${MAIL_LOG_CODES:true}
+  log-codes: ${MAIL_LOG_CODES:false}
 
 console:
   enabled: ${CONSOLE_ENABLED:true}

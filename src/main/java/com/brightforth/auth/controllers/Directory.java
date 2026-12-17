@@ -1,18 +1,15 @@
 package com.brightforth.auth.controllers;
 
+import com.brightforth.auth.clients.HttpClients;
+import com.brightforth.auth.clients.SocialClient;
 import com.brightforth.auth.models.User;
 import com.brightforth.auth.services.Mailer;
-import java.net.URI;
-import java.net.URLEncoder;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.security.Principal;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.mongodb.core.MongoTemplate;
@@ -27,8 +24,8 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Who a person is, as the other services see them. Only public fields leave here: id, username and names. An email
@@ -41,19 +38,17 @@ public class Directory {
     private static final String BASE = "/api/v1/directory";
     private final MongoTemplate mongo;
     private final Mailer mailer;
-    private final String social;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();
-    private final JsonMapper json = JsonMapper.builder().build();
+    private final SocialClient social;
 
     public Directory(MongoTemplate mongo,
                      @Value("${mail.host:}") String mailHost, @Value("${mail.port:587}") int mailPort,
                      @Value("${mail.username:}") String mailUser, @Value("${mail.password:}") String mailPassword,
                      @Value("${mail.from:no-reply@brightforth.local}") String mailFrom,
-                     @Value("${mail.log-codes:true}") boolean logCodes,
+                     @Value("${mail.log-codes:false}") boolean logCodes,
                      @Value("${SOCIAL_SERVICE_URL:http://localhost:9102}") String social) {
         this.mongo = mongo;
         this.mailer = new Mailer(mailHost, mailPort, mailUser, mailPassword, mailFrom, logCodes);
-        this.social = social.replaceAll("/+$", "");
+        this.social = HttpClients.asUser(SocialClient.class, social, Duration.ofSeconds(5));
     }
 
     private static Criteria visible() {
@@ -103,38 +98,32 @@ public class Directory {
 
     @GetMapping(BASE + "/me/following")
     public List<Map<String, Object>> following(@RequestHeader("Authorization") String token) {
-        return people(ask("/api/v1/follows/me/following", token));
+        return people(ask(() -> social.following(token)));
     }
 
     @GetMapping(BASE + "/me/followers")
     public List<Map<String, Object>> followers(@RequestHeader("Authorization") String token) {
-        return people(ask("/api/v1/follows/me/followers", token));
+        return people(ask(() -> social.followers(token)));
     }
 
     @GetMapping(BASE + "/follows/{id}")
     public Map<String, Object> follows(@PathVariable String id, @RequestHeader("Authorization") String token) {
-        String path = "/api/v1/follows/" + URLEncoder.encode(id, StandardCharsets.UTF_8) + "/status";
-        return Map.of("following", json.readTree(ask(path, token)).path("following").asBoolean(false));
+        Map<String, Object> answer = ask(() -> social.status(id, token));
+        return Map.of("following", answer != null && Boolean.TRUE.equals(answer.get("following")));
     }
 
-    private List<Map<String, Object>> people(String idsJson) {
-        List<?> ids = json.readValue(idsJson, List.class);
-        if (ids.isEmpty()) return List.of();
+    private List<Map<String, Object>> people(List<String> ids) {
+        if (ids == null || ids.isEmpty()) return List.of();
         return mongo.find(Query.query(new Criteria().andOperator(visible(), Criteria.where("id").in(ids))), User.class)
                 .stream().map(this::summary).toList();
     }
 
-    private String ask(String path, String token) {
+    private <T> T ask(Supplier<T> call) {
         try {
-            HttpResponse<String> res = http.send(HttpRequest.newBuilder(URI.create(social + path))
-                    .timeout(Duration.ofSeconds(5)).header("Authorization", token).GET().build(), HttpResponse.BodyHandlers.ofString());
-            if (res.statusCode() == 200) return res.body();
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        } catch (java.io.IOException e) {
-            // handled below
+            return call.get();
+        } catch (RestClientException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The social service did not answer");
         }
-        throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "The social service did not answer");
     }
 
     @PostMapping("/internal/notifications/email")

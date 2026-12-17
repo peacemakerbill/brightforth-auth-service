@@ -38,7 +38,7 @@ public class Otp {
                @Value("${mail.host:}") String mailHost, @Value("${mail.port:587}") int mailPort,
                @Value("${mail.username:}") String mailUser, @Value("${mail.password:}") String mailPassword,
                @Value("${mail.from:no-reply@brightforth.local}") String mailFrom,
-               @Value("${mail.log-codes:true}") boolean logCodes,
+               @Value("${mail.log-codes:false}") boolean logCodes,
                @Value("${sms.api-key:}") String smsKey, @Value("${sms.username:sandbox}") String smsUsername,
                @Value("${sms.sender-id:}") String smsSender) {
         this.mongo = mongo;
