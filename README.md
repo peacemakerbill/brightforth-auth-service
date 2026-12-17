@@ -1,304 +1,255 @@
-<a id="top"></a>
-<p align="center">
-  <img src="docs/assets/banner.svg" width="100%" alt="Brightforth Auth Service"/>
-</p>
+<img src="docs/assets/banner.svg" width="100%" alt="Brightforth Auth Service">
 
-<div align="center">
+# Brightforth Auth Service
 
-![Java 21](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white) ![Spring Boot 4.2](https://img.shields.io/badge/Spring_Boot-4.2-6DB33F?style=for-the-badge&logo=springboot&logoColor=white) ![MongoDB 8](https://img.shields.io/badge/MongoDB-8-47A248?style=for-the-badge&logo=mongodb&logoColor=white) ![Docker ready](https://img.shields.io/badge/Docker-ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+[![CI](https://github.com/peacemakerbill/brightforth-auth-service/actions/workflows/ci.yml/badge.svg)](https://github.com/peacemakerbill/brightforth-auth-service/actions/workflows/ci.yml)
 
-![Port 9101](https://img.shields.io/badge/Port-9101-FF5A36?style=flat-square) ![Console built in](https://img.shields.io/badge/Console-built_in-101014?style=flat-square) ![Postman collection](https://img.shields.io/badge/Postman-collection-FF6C37?style=flat-square&logo=postman&logoColor=white) ![Auth JWT](https://img.shields.io/badge/Auth-JWT-2A2A33?style=flat-square&logo=jsonwebtokens&logoColor=white)
+This service owns user accounts. It registers people, signs them in, issues the tokens that every other Brightforth service trusts, and runs identity verification (KYC) and staff administration.
 
-[Quick start](#quick-start)  ·  [Console](#console)  ·  [API reference](#api-reference)  ·  [Configuration](#configuration)  ·  [Deployment](#deployment)
+It is the only service that holds the JWT private key. The other five verify tokens with the public key and check `/internal/revocations` so that a session ended here is ended everywhere.
 
-</div>
+Java 21, Spring Boot 4.2, MongoDB. Runs on port `9101`.
 
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
+## Contents
 
-## Project structure
+- [What it does](#what-it-does)
+- [Getting started](#getting-started)
+- [Configuration](#configuration)
+- [API](#api)
+- [Project layout](#project-layout)
+- [Testing](#testing)
+- [Deployment](#deployment)
+- [Troubleshooting](#troubleshooting)
 
-The code follows MVC, under `src/main/java/com/brightforth/auth/`:
+## What it does
 
-| Package | What goes in it |
-|---|---|
-| `controllers` | HTTP endpoints. They read the request, call a service or model and return the response |
-| `services` | Business logic |
-| `models` | Data stored in MongoDB |
-| `models/enums` | Enums |
-| `repositories` | Database access |
-| `config` | Spring configuration |
-| `security` | Authentication, tokens and access checks |
-| `exceptions` | Error types and error handling |
-| `utils` | Small helpers with no state |
+<img src="docs/assets/flow.svg" width="100%" alt="How the Auth Service works">
 
-## API docs and tests
+- Sign in with email or username, Google, Facebook, GitHub, Apple or a passkey
+- Second factor by one-time code, authenticator app or a number-matching prompt on another device
+- Password reset by email or SMS, email change, session and security activity
+- KYC document review and sponsor applications
+- Roles: `USER`, `SPONSOR`, `MODERATOR`, `COMPLIANCE`, `FINANCE`, `ADMIN`
+- Data export and account deletion
 
-- Swagger UI: http://localhost:9101/swagger-ui.html (turn off with `SWAGGER_ENABLED=false`)
-- Unit tests: `sh mvnw test -DskipTests=false`
-- Integration tests, against a throwaway database: `BRIGHTFORTH_TEST_MONGODB_URI="mongodb://localhost:27017/brightforth_test" sh mvnw test -DskipTests=false`
+## Getting started
 
-## Roles
+To run the whole platform at once, start with the [root repository](https://github.com/peacemakerbill/brightforth). The steps below run this service by itself.
 
-| Role | Can do, on top of what every user can |
-|---|---|
-| `USER` | Nothing extra |
-| `SPONSOR` | A user whose sponsor application was approved. No staff powers, no forced 2FA |
-| `MODERATOR` | Read and dismiss reports, take down posts |
-| `COMPLIANCE` | Decide identity checks, sponsor applications and campaign approvals |
-| `FINANCE` | Withdrawals, creditor payouts, milestone releases, campaign refunds |
-| `ADMIN` | Everything, including user management, roles, settings and the audit log |
+### 1. Install the requirements
 
-Roles are enforced in the `SecurityConfig` of each service. Changing a role signs the user out; a token already issued stays valid for up to 15 minutes.
+- JDK 21 (`java -version` should say 21)
+- MongoDB 7 or 8, as a replica set
+- Git
 
-## <img src="docs/assets/icons/target.svg" width="30" height="30" align="top" alt=""/> At a glance
+Maven is not needed. The wrapper (`./mvnw`) downloads it.
 
-The front door of Brightforth. It registers people, generates their usernames, signs them in, holds their private details and runs the identity verification that gates campaign creation.
+### 2. Start MongoDB
 
-|  |  |
-|---|---|
-| **Port** | `9101` |
-| **Console** | `http://localhost:9101/console` |
-| **Health** | `http://localhost:9101/health` |
-| **Database** | MongoDB, database `brightforth_auth` |
-| **Stack** | Java 21, Spring Boot 4.2, Spring Security, jjwt 0.12.6 |
-
-
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/bolt.svg" width="30" height="30" align="top" alt=""/> Features
-
-| Feature | Details |
-|---|---|
-| **Rich sign up** | Names, phone, country, two address lines, city, region, postal code, date of birth |
-| **Generated usernames** | Built from the name plus two letters and three digits, for example `jane_wanjiru_kx482` |
-| **JWT sessions** | HS256 tokens valid for 2 hours, verified locally by the other services |
-| **KYC review** | National ID, passport or driving licence, approved or rejected by an admin |
-| **Duplicate identity detection** | ID numbers are stored as a keyed HMAC with a unique index |
-| **Brute force protection** | bcrypt at cost 12, and a 15 minute lock after 5 wrong passwords |
-| **Sponsor applications** | Verified users can apply to become sponsors |
-
-
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/route.svg" width="30" height="30" align="top" alt=""/> How it works
-
-<img src="docs/assets/flow.svg" width="100%" alt="From sign up to verified"/>
-
-```mermaid
-stateDiagram-v2
-    [*] --> NONE: register
-    NONE --> PENDING: submit KYC
-    PENDING --> VERIFIED: admin approves
-    PENDING --> REJECTED: admin rejects
-    REJECTED --> PENDING: submit again
-```
-
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/layers.svg" width="30" height="30" align="top" alt=""/> Architecture
-
-This service is the highlighted node.
-
-<img src="docs/assets/platform.svg" width="100%" alt="The Brightforth platform with the Auth Service highlighted"/>
-
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/rocket.svg" width="30" height="30" align="top" alt=""/> Quick start
-
-**You need:** Java 21, MongoDB on your machine running as a replica set on port 27017, and the [brightforth](https://github.com/peacemakerbill/brightforth) repository cloned next to this one. LiveKit for calls runs in Docker from that repository.
+Brightforth needs MongoDB running as a replica set (a single node is fine). If you do not have one, Docker is the quickest way:
 
 ```bash
-# 1. Clone
-git clone git@github.com:peacemakerbill/brightforth-auth-service.git
+docker run -d --name brightforth-mongo -p 27017:27017 -v brightforth-mongo:/data/db mongo:8 --replSet rs0
+sleep 5
+docker exec brightforth-mongo mongosh --quiet --eval 'rs.initiate()'
+```
+
+If you already run `mongod` yourself, add `replication: { replSetName: rs0 }` to `/etc/mongod.conf`, restart it and run `mongosh --eval 'rs.initiate()'` once.
+
+### 3. Create the keys
+
+```bash
+git clone https://github.com/peacemakerbill/brightforth-auth-service.git
 cd brightforth-auth-service
-
-# 2. Make sure MongoDB is running
-sudo systemctl start mongod
-
-# 3. Create your .env and fill it in
 cp .env.example .env
+```
 
-# 4. Run
+Generate a key pair and an internal key once, and use the same values across the platform:
+
+```bash
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt.pem
+
+echo "JWT_PRIVATE_KEY=$(openssl pkcs8 -topk8 -nocrypt -in jwt.pem -outform DER | base64 | tr -d '\n')"
+echo "JWT_PUBLIC_KEY=$(openssl pkey -in jwt.pem -pubout -outform DER | base64 | tr -d '\n')"
+echo "INTERNAL_API_KEY=$(openssl rand -hex 32)"
+```
+
+Paste the output into `.env`. Keep `jwt.pem` somewhere safe and out of git.
+
+### 4. Point it at your database
+
+In `.env`, set all three values as above, and check the port in `MONGODB_URI`. The example file uses `27027`; for the MongoDB from step 2 it is:
+
+```
+MONGODB_URI=mongodb://localhost:27017/brightforth_auth?replicaSet=rs0&directConnection=true
+```
+
+Set `ADMIN_EMAIL` and `ADMIN_PASSWORD` before the first start if you want an admin account created for you.
+
+While `MAIL_HOST` is empty, activation and reset codes are printed in the service log, so you can register and sign in locally without an email provider.
+
+### 5. Run it
+
+```bash
 ./mvnw spring-boot:run
 ```
 
-To start all six services together instead:
+On Windows use `mvnw.cmd spring-boot:run`. Check that it is up:
 
 ```bash
-cd ../brightforth && ./dev.sh start && ./dev.sh status
+curl http://localhost:9101/health
 ```
 
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
+Then open **http://localhost:9101/console** to try the API from the browser.
 
-## <img src="docs/assets/icons/monitor.svg" width="30" height="30" align="top" alt=""/> Console
+## Configuration
 
-Every Brightforth service ships with its own browser console. Start the service and open **http://localhost:9101/console**. It does what the app does for this service, and shows each API request and response as it happens.
+Settings are read from environment variables, or from `.env` in the project root. `.env` is git-ignored.
 
-<img src="docs/assets/console.png" width="100%" alt="The Auth Service console, shown with sample data"/>
-
-<p align="center"><sub>The auth console, shown with sample data.</sub></p>
-
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/sliders.svg" width="30" height="30" align="top" alt=""/> Configuration
-
-Values are read from the environment or from a `.env` file in the project root. `.env` is git-ignored.
-
-| Variable | Purpose |
-|---|---|
-| `SERVER_PORT` | HTTP port of the service |
-| `MONGODB_URI` | MongoDB connection string. Must point at a replica set |
-| `JWT_PRIVATE_KEY` | RSA private key that signs tokens (Base64 DER, PKCS#8). Only this service has it |
-| `JWT_PUBLIC_KEY` | RSA public key that verifies tokens (Base64 DER). Identical in all six services |
-| `INTERNAL_API_KEY` | Key for service to service calls, 32+ characters. Identical in all six services |
-| `ALLOWED_ORIGINS` | Browser origins allowed by CORS, comma separated |
-| `KYC_HASH_PEPPER` | Secret used to hash ID numbers, 32+ characters. Can be changed: old values are kept in `.kyc-keyring` |
-| `KYC_HASH_PEPPER_PREVIOUS` | Older peppers, comma separated. Only needed where `.kyc-keyring` does not persist, such as containers |
-| `ADMIN_EMAIL` | Email of the first admin, created on startup if no admin exists |
-| `ADMIN_PASSWORD` | Password of that first admin. Only read when the admin is created |
-| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM` | SMTP settings for password reset emails |
-| `MAIL_LOG_CODES` | Prints reset codes in the log when `MAIL_HOST` is empty. Must be `false` in production |
-| `CONSOLE_ENABLED` | Serves the browser console at `/console`. Defaults to `true`, set `false` in production |
-
-
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/route.svg" width="30" height="30" align="top" alt=""/> API reference
-
-| Method | Path | What it does | Access |
+| Variable | Required | Default | Description |
 |---|---|---|---|
-| `GET` | `/health` | Health check | Public |
-| `POST` | `/api/v1/auth/register` | Register | Public |
-| `POST` | `/api/v1/auth/login` | Sign in, returns a token | Public |
-| `GET` | `/api/v1/auth/me` | My profile | Signed in |
-| `PUT` | `/api/v1/auth/me` | Update my details | Signed in |
-| `POST` | `/api/v1/kyc` | Submit KYC | Signed in |
-| `POST` | `/api/v1/sponsor-applications` | Apply to be a sponsor | Signed in |
-| `GET` | `/api/v1/admin/kyc` | KYC queue | Admin |
-| `POST` | `/api/v1/admin/kyc/{userId}/decision` | decide KYC | Admin |
-| `POST` | `/api/v1/admin/sponsors/{userId}/decision` | decide sponsor | Admin |
-| `GET` | `/internal/users/{userId}` | user lookup | Internal key |
+| `MONGODB_URI` | yes | `mongodb://localhost:27027/brightforth_auth?replicaSet=rs0&directConnection=true` | MongoDB connection string. Must be a replica set |
+| `JWT_PUBLIC_KEY` | yes |  | RSA public key that verifies tokens. Base64 DER. Same value in all six services |
+| `INTERNAL_API_KEY` | yes |  | Key for service-to-service calls. At least 32 characters. Same value in all six services |
+| `SERVER_PORT` | no | `9101` | HTTP port |
+| `ALLOWED_ORIGINS` | production | `http://localhost:*,http://127.0.0.1:*` | Origins allowed by CORS, comma separated |
+| `CONSOLE_ENABLED` | no | `true` | Serves the test console at `/console`. **Set to `false` in production** |
+| `JWT_PRIVATE_KEY` | yes |  | RSA private key that signs tokens. Base64 DER, PKCS#8 |
+| `KYC_HASH_PEPPER` | yes |  | At least 32 characters. Keys the hash of ID numbers |
+| `KYC_HASH_PEPPER_PREVIOUS` | no |  | Older peppers, comma separated. Needed after rotating where `.kyc-keyring` does not persist |
+| `KYC_KEYRING_FILE` | no | `.kyc-keyring` | Where rotated peppers are remembered. Put it on persistent storage |
+| `ADMIN_EMAIL` | no |  | First admin account, created on startup if no admin exists |
+| `ADMIN_PASSWORD` | no |  | Password for that first admin |
+| `MAIL_HOST` | production |  | SMTP server for activation and reset emails |
+| `MAIL_PORT` | no | `587` | SMTP port |
+| `MAIL_USERNAME` | production |  | SMTP user |
+| `MAIL_PASSWORD` | production |  | SMTP password |
+| `MAIL_FROM` | no | `no-reply@brightforth.local` | Sender address |
+| `MAIL_LOG_CODES` | no | `true` | Prints codes to the log when mail or SMS is not configured. **Set to `false` in production** |
+| `SMS_API_KEY` | no |  | Africa's Talking API key |
+| `SMS_USERNAME` | no | `sandbox` | Africa's Talking username |
+| `SMS_SENDER_ID` | no |  | Approved sender ID |
+| `AUTH_PUBLIC_URL` | production | `http://localhost:9101` | Public address of this service, used in OAuth callbacks |
+| `SOCIAL_<PROVIDER>_CLIENT_ID` | no |  | For `GOOGLE`, `FACEBOOK`, `GITHUB`, `APPLE`. A provider appears once configured |
+| `SOCIAL_<PROVIDER>_CLIENT_SECRET` | no |  | For `GOOGLE`, `FACEBOOK`, `GITHUB` |
+| `SOCIAL_APPLE_TEAM_ID` | no |  | Apple developer team ID |
+| `SOCIAL_APPLE_KEY_ID` | no |  | Apple key ID |
+| `SOCIAL_APPLE_PRIVATE_KEY` | no |  | Contents of the `.p8` file, on one line |
+| `PASSKEY_RP_ID` | production | `localhost` | Your domain, without scheme or port |
+| `SWAGGER_ENABLED` | no | `true` | Serves `/swagger-ui.html` |
+| `FIREBASE_CREDENTIALS_FILE` | no |  | Path to a Firebase service account key, for push notifications |
 
-Example:
+## API
+
+All `/api/v1` endpoints expect `Authorization: Bearer <access token>` unless they are part of signing in. `/internal` endpoints are for other Brightforth services and must not be exposed to the internet.
+
+The endpoints you will use most:
+
+| Method | Path | Purpose |
+|---|---|---|
+| `POST` | `/api/v1/auth/register` | Create an account |
+| `POST` | `/api/v1/auth/login` | Sign in |
+| `POST` | `/api/v1/auth/refresh` | Exchange a refresh token |
+| `POST` | `/api/v1/auth/logout` | End the session |
+| `POST` | `/api/v1/auth/password/forgot` | Request a reset code |
+| `POST` | `/api/v1/kyc/documents` | Upload KYC documents |
+| `GET` | `/api/v1/admin/users` | List users (staff) |
+
+Every route is listed in [docs/api.md](docs/api.md). A Postman collection is in [`postman/`](postman/).
+
+## Project layout
+
+```text
+src/main/java/com/brightforth/auth/
+├── controllers/     HTTP endpoints
+├── services/        business logic
+├── models/          MongoDB documents, with enums in models/enums/
+├── repositories/    database access
+├── dto/             request and response types
+├── clients/         calls to other services
+├── config/          Spring configuration
+├── security/        token checks and access rules
+├── exceptions/      error types and handlers
+├── events/          application events
+└── utils/           stateless helpers
+```
+
+A package appears only when the service has something to put in it.
+
+- ID numbers are stored as a keyed hash, never in clear text. Losing every pepper means duplicate-ID detection stops matching old records, so back up `KYC_HASH_PEPPER`.
+- Passwords are hashed with bcrypt at cost 12. Sign-in, reset and code entry are rate limited.
+
+## Testing
 
 ```bash
-curl -X POST "http://localhost:9101/api/v1/auth/register" \
-  -H "Content-Type: application/json" \
-  -d '{"firstName": "Jane", "middleName": "", "lastName": "Wanjiru", "email": "jane@example.com", "phone": "254712345678", "password": "change-me-please", "country": "KE", "address1": "Kimathi Street", "address2": "", "city": "Nairobi", "region": "Nairobi", "postalCode": "00100", "dateOfBirth": "1998-07-24"}'
+./mvnw verify
 ```
 
-Errors come back as JSON with a readable message:
+This is the same command CI runs on every push and pull request.
 
-```json
-{ "message": "What went wrong" }
+The integration tests start the real service against MongoDB and are skipped unless you give them a throwaway database:
+
+```bash
+BRIGHTFORTH_TEST_MONGODB_URI="mongodb://localhost:27017/brightforth_test" ./mvnw verify
 ```
 
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
+## Deployment
 
-## <img src="docs/assets/icons/flask.svg" width="30" height="30" align="top" alt=""/> Testing with Postman
-
-1. Import `postman/Brightforth-Auth.postman_collection.json`
-2. Set the `email` and `password` collection variables
-3. Run **Login (run this first)**. The token is stored for every other request
-4. Admin requests need you to log in with an admin account
-
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/database.svg" width="30" height="30" align="top" alt=""/> Data model
-
-| Collection | Contents |
-|---|---|
-| `users` | Credentials, names, username, contact and address details, role, KYC state, sponsor state |
-
-
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/shield.svg" width="30" height="30" align="top" alt=""/> Security
-
-- `/internal/users/{id}` returns only id, name, role and verification state. No phone, address or date of birth.
-- Name and date of birth are locked for the user once KYC is pending or verified.
-- Raw ID numbers are never stored.
-
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/cloud.svg" width="30" height="30" align="top" alt=""/> Deployment
-
-A `Dockerfile` is in the root and platform configs are in [`deploy/`](deploy/README.md) for Render, Fly.io, Railway and Coolify. They are starting points and have not been run against those platforms yet.
+### Docker
 
 ```bash
 docker build -t brightforth-auth-service .
-docker run --rm -p 9101:9101 --env-file .env --network host brightforth-auth-service
+cp deploy/env/production.env.example production.env   # fill this in, do not commit it
+docker run -d --name brightforth-auth-service --restart unless-stopped \
+  --env-file production.env -p 127.0.0.1:9101:9101 brightforth-auth-service
 ```
 
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
+The port is bound to `127.0.0.1` on purpose. Put a reverse proxy with TLS in front of it. The [root repository](https://github.com/peacemakerbill/brightforth#deploying-to-a-server) has a complete walkthrough for running all services on one server.
 
-## <img src="docs/assets/icons/folder.svg" width="30" height="30" align="top" alt=""/> Project structure
+### Hosting platforms
 
-```text
-brightforth-auth-service
-├── src/main/java/com/brightforth/auth
-│   ├── config/          security, JWT filter, errors, console endpoint
-│   └── ...              controllers, documents and domain logic
-├── src/main/resources
-│   └── application.yml
-├── console/             browser console (HTML, CSS, JS)
-├── postman/             Postman collection
-├── deploy/              Render, Fly.io, Railway, Coolify
-├── docs/assets/         images used by this README
-├── Dockerfile
-├── .env.example
-└── pom.xml
-```
+Starting configurations are included. They have not all been exercised against the live platforms, so read them before you rely on them.
 
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
+| Platform | File | Command or step |
+|---|---|---|
+| Render | [`deploy/render.yaml`](deploy/render.yaml) | New Blueprint, with blueprint path `deploy/render.yaml` |
+| Fly.io | [`deploy/fly.toml`](deploy/fly.toml) | `fly deploy -c deploy/fly.toml` |
+| Railway | [`deploy/railway.json`](deploy/railway.json) | Set the config file path to `deploy/railway.json` |
+| Coolify or a VPS | [`deploy/docker-compose.coolify.yml`](deploy/docker-compose.coolify.yml) | Fill in `deploy/env/production.env`, then `docker compose -f deploy/docker-compose.coolify.yml up -d --build` |
 
-## <img src="docs/assets/icons/bug.svg" width="30" height="30" align="top" alt=""/> Troubleshooting
+### Before going live
 
-| Symptom | What to check |
+- [ ] New keys and secrets, none reused from development
+- [ ] `ALLOWED_ORIGINS` set to your real frontend address
+- [ ] `CONSOLE_ENABLED=false`
+- [ ] `/internal/**` blocked at the proxy
+- [ ] MongoDB has authentication enabled and is backed up
+- [ ] `MAIL_LOG_CODES=false` and `SWAGGER_ENABLED=false`
+
+## Troubleshooting
+
+| Problem | What to check |
 |---|---|
-| Service exits on startup | `.env` exists and `JWT_PUBLIC_KEY` and `INTERNAL_API_KEY` are filled in. Read the last lines of the log |
-| Cannot connect to MongoDB | `systemctl status mongod` shows it running, and `mongosh --eval "rs.status().ok"` prints `1` |
-| 401 on every request | The token expired (15 minutes, clients refresh it), or `JWT_PUBLIC_KEY` differs from the auth service |
-| CORS error in the browser | Your frontend origin is listed in `ALLOWED_ORIGINS` |
-| Port already in use | Find the process with `lsof -i :9101`, or set `SERVER_PORT` |
+| Startup fails on `jwt.private-key` | `JWT_PRIVATE_KEY` is empty or wrapped over several lines. It must be one line of Base64 |
+| No activation email | With `MAIL_HOST` empty, the code is in the service log |
+| A social button is missing | That provider's client ID and secret are not set |
+| `401` on every request | The token has expired, or `JWT_PUBLIC_KEY` does not match the key pair the auth service signs with |
+| CORS error in the browser | Add the frontend origin to `ALLOWED_ORIGINS` and restart |
+| Port 9101 already in use | Find the process with `lsof -i :9101`, or set `SERVER_PORT` |
 
+## Other repositories
 
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/map.svg" width="30" height="30" align="top" alt=""/> Roadmap
-
-Brightforth is an early version. Not built yet in this service:
-
-- [ ] Email and phone verification
-- [ ] Two-factor authentication
-- [ ] Refresh tokens
-- [ ] Automated face matching
-- [ ] File uploads (documents are submitted as links)
-
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-## <img src="docs/assets/icons/link.svg" width="30" height="30" align="top" alt=""/> The Brightforth family
-
-| Repository | What lives there |
+| Repository | Contents |
 |---|---|
-| [brightforth](https://github.com/peacemakerbill/brightforth) | Docs, Docker Compose and the dev script |
-| **brightforth-auth-service** (you are here) | Accounts, profiles, KYC |
-| [brightforth-social-service](https://github.com/peacemakerbill/brightforth-social-service) | Feed, follows, reviews |
-| [brightforth-messenger-service](https://github.com/peacemakerbill/brightforth-messenger-service) | Chat, calls, meetings |
-| [brightforth-funding-service](https://github.com/peacemakerbill/brightforth-funding-service) | Campaigns, escrow, milestones |
-| [brightforth-wallet-service](https://github.com/peacemakerbill/brightforth-wallet-service) | Ledger, M-Pesa, withdrawals |
-| [brightforth-ai-service](https://github.com/peacemakerbill/brightforth-ai-service) | Coach, translation, scam check |
-| [brightforth-flutter-frontend](https://github.com/peacemakerbill/brightforth-flutter-frontend) | The Flutter app |
+| [brightforth](https://github.com/peacemakerbill/brightforth) | Start here: architecture, local setup, production deployment |
+| **brightforth-auth-service** (this repository) | Accounts, sign-in, 2FA, passkeys, KYC, roles |
+| [brightforth-social-service](https://github.com/peacemakerbill/brightforth-social-service) | Profiles, feed, follows, reviews, reports |
+| [brightforth-messenger-service](https://github.com/peacemakerbill/brightforth-messenger-service) | Chats, groups, statuses, files, voice and video calls |
+| [brightforth-funding-service](https://github.com/peacemakerbill/brightforth-funding-service) | Campaigns, contributions, milestone releases, refunds |
+| [brightforth-wallet-service](https://github.com/peacemakerbill/brightforth-wallet-service) | Double-entry ledger, M-Pesa deposits, withdrawals |
+| [brightforth-ai-service](https://github.com/peacemakerbill/brightforth-ai-service) | Campaign coach, translation, scam screening |
+| [brightforth-flutter-frontend](https://github.com/peacemakerbill/brightforth-flutter-frontend) | The app, for web, Android, iOS and desktop |
 
+---
 
-<img src="docs/assets/divider.svg" width="100%" alt=""/>
-
-<div align="center">
-
-**Brightforth**: your future doesn't have to look like your past.
-
-Built in Nairobi by [Bill Graham Peacemaker](https://github.com/peacemakerbill)
-
-[Back to top](#top)
-
-</div>
+Built in Nairobi by [Bill Graham Peacemaker](https://github.com/peacemakerbill).
