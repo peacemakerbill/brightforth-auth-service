@@ -17,5 +17,5 @@ public interface SocialClient {
     List<String> followers(@RequestHeader("Authorization") String token);
 
     @GetExchange("/{id}/status")
-    Map<String, Object> status(@PathVariable("id") String id, @RequestHeader("Authorization") String token);
+    Map<String, Object> status(@PathVariable String id, @RequestHeader("Authorization") String token);
 }
