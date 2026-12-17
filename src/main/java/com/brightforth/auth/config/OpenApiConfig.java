@@ -11,7 +11,7 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class OpenApiConfig {
     @Bean
-    OpenAPI brightforthApi() {
+    public OpenAPI brightforthApi() {
         return new OpenAPI()
                 .info(new Info().title("Brightforth auth service").version("1.0.0")
                         .description("Accounts, sessions, verification, two-factor, social sign-in, passkeys, roles and settings."))

@@ -32,12 +32,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class SecurityConfig {
 
     @Bean
-    UserDetailsService noGeneratedUser() {
+    public UserDetailsService noGeneratedUser() {
         return name -> { throw new UsernameNotFoundException("Token authentication only"); };
     }
 
     @Bean
-    SecurityFilterChain chain(HttpSecurity http,
+    public SecurityFilterChain chain(HttpSecurity http,
                               @Value("${jwt.public-key}") String publicKey,
                               @Value("${internal.api-key}") String internalKey,
                               @Value("${app.allowed-origins}") List<String> origins,
@@ -71,13 +71,13 @@ public class SecurityConfig {
         return http.build();
     }
 
-    static final class AuthFilter extends OncePerRequestFilter {
+    public static final class AuthFilter extends OncePerRequestFilter {
         private final PublicKey key;
         private final byte[] internalKey;
 
         private final org.springframework.data.mongodb.core.MongoTemplate mongo;
 
-        AuthFilter(PublicKey key, String internalKey, org.springframework.data.mongodb.core.MongoTemplate mongo) {
+        public AuthFilter(PublicKey key, String internalKey, org.springframework.data.mongodb.core.MongoTemplate mongo) {
             this.mongo = mongo;
             this.key = key;
             this.internalKey = internalKey.getBytes(StandardCharsets.UTF_8);
@@ -97,7 +97,7 @@ public class SecurityConfig {
                     Claims c = Jwts.parser().verifyWith(key).build().parseSignedClaims(header.substring(7)).getPayload();
                     String role = c.get("role", String.class);
                     if (role != null && java.util.List.of("USER", "SPONSOR", "MODERATOR", "COMPLIANCE", "FINANCE", "ADMIN").contains(role)
-                            && !com.brightforth.auth.user.Revocations.is(mongo, c.get("sid", String.class))) set(c.getSubject(), role);
+                            && !com.brightforth.auth.controllers.Revocations.is(mongo, c.get("sid", String.class))) set(c.getSubject(), role);
                 } catch (RuntimeException ignored) {
                     SecurityContextHolder.clearContext();
                 }

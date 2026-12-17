@@ -15,6 +15,22 @@
 
 <img src="docs/assets/divider.svg" width="100%" alt=""/>
 
+## Project structure
+
+The code follows MVC, under `src/main/java/com/brightforth/auth/`:
+
+| Package | What goes in it |
+|---|---|
+| `controllers` | HTTP endpoints. They read the request, call a service or model and return the response |
+| `services` | Business logic |
+| `models` | Data stored in MongoDB |
+| `models/enums` | Enums |
+| `repositories` | Database access |
+| `config` | Spring configuration |
+| `security` | Authentication, tokens and access checks |
+| `exceptions` | Error types and error handling |
+| `utils` | Small helpers with no state |
+
 ## API docs and tests
 
 - Swagger UI: http://localhost:9101/swagger-ui.html (turn off with `SWAGGER_ENABLED=false`)

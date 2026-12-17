@@ -1,5 +1,6 @@
 package com.brightforth.auth.config;
 
+import com.brightforth.auth.exceptions.StepRequired;
 import java.util.Map;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.ResponseEntity;
