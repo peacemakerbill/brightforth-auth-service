@@ -194,6 +194,8 @@ The integration tests start the real service against MongoDB and are skipped unl
 BRIGHTFORTH_TEST_MONGODB_URI="mongodb://localhost:27017/brightforth_test" ./mvnw verify
 ```
 
+CI starts a MongoDB replica set and sets this variable, so these tests run on every push.
+
 ## Deployment
 
 ### Docker
