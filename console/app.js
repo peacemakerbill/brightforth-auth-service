@@ -100,6 +100,17 @@ boot('auth', [
         {name: 'role', label: 'Role', options: ['USER', 'SPONSOR', 'MODERATOR', 'COMPLIANCE', 'FINANCE', 'ADMIN']}, {name: 'password', label: 'Password (leave empty to email a code)', type: 'password'}], 'Create', async v => {
         await api('auth', 'POST', '/api/v1/admin/users', v); toast('Created'); await load(); })];
   }},
+  {title: 'Social sign-in', admin: true, sub: 'Which providers are ready, and the address to register with each one.', render: async () => {
+    const rows = await api('auth', 'GET', '/api/v1/admin/social');
+    return rows.map(s => {
+      const state = !(s.clientIdSet && s.secretSet) ? 'Needs keys' : s.enabled ? 'Ready' : 'Switched off in Settings';
+      const key = 'SOCIAL_' + s.provider.toUpperCase() + '_';
+      const secret = s.provider === 'apple' ? key + 'PRIVATE_KEY' : key + 'CLIENT_SECRET';
+      return h('div', {class: 'card'}, h('h3', {}, (SOCIAL_NAMES[s.provider] || s.provider) + '  '), h('span', {class: 'pill'}, state),
+        h('p', {class: 'muted'}, 'Register this callback address with the provider:'), h('p', {class: 'text'}, s.callbackUrl),
+        h('p', {class: 'muted'}, `${key}CLIENT_ID is ${s.clientIdSet ? 'set' : 'missing'}. ${secret} is ${s.secretSet ? 'set' : 'missing'}.`));
+    });
+  }},
   {title: 'Settings', admin: true, sub: 'Changes apply immediately.', render: async () => {
     const rows = await api('auth', 'GET', '/api/v1/admin/settings');
     return rows.map(s => {

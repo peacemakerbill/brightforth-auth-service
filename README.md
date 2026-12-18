@@ -140,6 +140,23 @@ Settings are read from environment variables, or from `.env` in the project root
 | `SWAGGER_ENABLED` | no | `true` | Serves `/swagger-ui.html` |
 | `FIREBASE_CREDENTIALS_FILE` | no |  | Path to a Firebase service account key, for push notifications |
 
+### Social sign-in
+
+Each provider needs an app registered with it. Register this callback address, with `localhost:9101` replaced by your `AUTH_PUBLIC_URL` once the service is public:
+
+```
+http://localhost:9101/api/v1/auth/social/<google|facebook|github|apple>/callback
+```
+
+| Provider | Where | What to do |
+|---|---|---|
+| Google | Google Cloud console, APIs and Services, Credentials | Create an OAuth client ID of type Web application. Add the callback under Authorized redirect URIs. While the consent screen is in testing, add your own address as a test user |
+| Facebook | developers.facebook.com | Create an app, add Facebook Login, and put the callback under Valid OAuth Redirect URIs. The app ID and secret are under Settings, Basic. In development mode only people with a role on the app can sign in |
+| GitHub | Settings, Developer settings, OAuth Apps | Register a new OAuth App with the callback as its Authorization callback URL, then generate a client secret |
+| Apple | developer.apple.com | Needs a Services ID, a key and a public https return URL. Apple does not accept `localhost` |
+
+Put the client ID and secret in `.env` (`SOCIAL_GOOGLE_CLIENT_ID`, `SOCIAL_GOOGLE_CLIENT_SECRET` and so on), restart the service, and the button appears on the sign-in screen. Sign in to the auth console as an admin and open Social sign-in to see which providers are ready and the exact callback address for each. Signing in again with the same provider finds the same account. A provider sign-in that fails, or is cancelled, returns to the app with the reason.
+
 ## API
 
 All `/api/v1` endpoints expect `Authorization: Bearer <access token>` unless they are part of signing in. `/internal` endpoints are for other Brightforth services and must not be exposed to the internet.

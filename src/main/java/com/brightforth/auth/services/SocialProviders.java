@@ -57,6 +57,19 @@ public class SocialProviders {
         return publicUrl + "/api/v1/auth/social/" + p + "/callback";
     }
 
+    /** The address to register with the provider as the redirect or callback URL. */
+    public String callbackUrl(String p) {
+        return callback(p);
+    }
+
+    public boolean hasId(String p) {
+        return ALL.contains(p) && !ids.get(p).isBlank();
+    }
+
+    public boolean hasSecret(String p) {
+        return ALL.contains(p) && !secrets.get(p).isBlank();
+    }
+
     public String authorizeUrl(String p, String state) {
         String base = switch (p) {
             case "google" -> "https://accounts.google.com/o/oauth2/v2/auth";

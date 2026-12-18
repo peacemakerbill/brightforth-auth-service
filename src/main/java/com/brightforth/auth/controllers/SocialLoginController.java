@@ -8,6 +8,7 @@ import com.mongodb.client.model.IndexOptions;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Validator;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -32,6 +33,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.util.HtmlUtils;
 
 /**
  * Sign up and sign in with Google, Facebook, GitHub or Apple.
@@ -45,6 +47,7 @@ public class SocialLoginController {
 
     private static final String COLLECTION = "social_flows";
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final String LOGO = logo();
     private final MongoTemplate mongo;
     private final Settings settings;
     private final SocialProviders providers;
@@ -100,14 +103,15 @@ public class SocialLoginController {
                                            @RequestParam(required = false) String state) {
         Document flow = state == null ? null : mongo.findOne(Query.query(Criteria.where("_id").is(state)
                 .and("provider").is(provider).and("profileId").exists(false).and("expiresAt").gt(new Date())), Document.class, COLLECTION);
-        if (flow == null || code == null) return page("That sign-in was cancelled or has expired. Go back to Brightforth and try again.");
+        if (flow == null) return notice("That sign-in was cancelled or has expired. Go back to Brightforth and try again.");
+        if (code == null) return failed(flow, "That sign-in was cancelled. Nothing was changed.");
         SocialProviders.Profile p;
         try {
             p = providers.fetch(provider, code);
         } catch (ResponseStatusException e) {
-            return page(String.valueOf(e.getReason()));
+            return failed(flow, String.valueOf(e.getReason()));
         }
-        if (p.id() == null || p.email() == null) return page("That account did not share an email address with us. Use another way to sign in.");
+        if (p.id() == null || p.email() == null) return failed(flow, "That account did not share an email address with us. Use another way to sign in.");
         String returnTo = flow.getString("returnTo");
         String secret = returnTo == null ? String.format("%08d", RANDOM.nextInt(100_000_000)) : random();
         mongo.updateFirst(Query.query(Criteria.where("_id").is(state)),
@@ -115,8 +119,8 @@ public class SocialLoginController {
                         .set("emailVerified", p.emailVerified()).set("firstName", p.firstName()).set("lastName", p.lastName())
                         .set("secret", hash(secret)).set("tries", 0), COLLECTION);
         if (returnTo != null) return ResponseEntity.status(303).location(URI.create(returnTo + "?bf_ticket=" + secret)).build();
-        return page("Type this code into Brightforth to finish signing in:<p style='font-size:40px;letter-spacing:8px'><b>" + secret
-                + "</b></p>Only type it into an app you opened yourself. Never give it to anybody.");
+        return page("<p>Type this code into Brightforth to finish signing in.</p><div class='code'>" + secret
+                + "</div><p class='note'>Only type it into an app you opened yourself. Never give it to anybody.</p>");
     }
 
     @PostMapping("/finish")
@@ -175,10 +179,34 @@ public class SocialLoginController {
         return accounts.session(u);
     }
 
-    private static ResponseEntity<String> page(String message) {
+    /** Something went wrong after the provider answered: back to the app with the reason, or onto a page if there is no app to go back to. */
+    private static ResponseEntity<String> failed(Document flow, String message) {
+        String returnTo = flow.getString("returnTo");
+        if (returnTo == null) return notice(message);
+        return ResponseEntity.status(303).location(URI.create(returnTo + "?bf_error=" + URLEncoder.encode(message, StandardCharsets.UTF_8))).build();
+    }
+
+    private static ResponseEntity<String> notice(String text) {
+        return page("<p>" + HtmlUtils.htmlEscape(text) + "</p>");
+    }
+
+    private static ResponseEntity<String> page(String body) {
         return ResponseEntity.ok().header("Cache-Control", "no-store").contentType(MediaType.TEXT_HTML)
-                .body("<!doctype html><meta name='viewport' content='width=device-width'><title>Brightforth</title>"
-                        + "<div style='font-family:system-ui;max-width:420px;margin:15vh auto;text-align:center;line-height:1.5'><h2>Brightforth</h2>" + message + "</div>");
+                .body("<!doctype html><html lang='en'><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>Brightforth</title>"
+                        + "<style>body{margin:0;background:#F4F4F6;color:#101014;font:16px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif}"
+                        + "header{background:#101014;border-bottom:3px solid #FF5A36;padding:16px 24px}header img{display:block;height:34px}"
+                        + "main{max-width:440px;margin:48px auto;padding:32px;background:#fff;border:1px solid #E4E4E8;border-radius:14px;text-align:center}"
+                        + "p{margin:0 0 16px}.code{font-size:40px;letter-spacing:8px;font-weight:700;margin:20px 0}.note{color:#62626C;font-size:14px}</style>"
+                        + "<header>" + (LOGO.isEmpty() ? "" : "<img src='" + LOGO + "' alt='Brightforth'>") + "</header><main>" + body + "</main></html>");
+    }
+
+    /** The logo picture the emails use, read once. */
+    private static String logo() {
+        try (var in = SocialLoginController.class.getResourceAsStream("/email-assets/brightforth-logo.png")) {
+            return in == null ? "" : "data:image/png;base64," + Base64.getEncoder().encodeToString(in.readAllBytes());
+        } catch (java.io.IOException e) {
+            return "";
+        }
     }
 
     private static String random() {
