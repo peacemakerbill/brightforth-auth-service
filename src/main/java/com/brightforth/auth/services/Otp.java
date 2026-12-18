@@ -95,7 +95,7 @@ public class Otp {
 
     private void deliver(String channel, String dest, String subject, String text, String code) {
         if ("SMS".equals(channel) && !smsKey.isBlank()) { sms(dest, text); return; }
-        if ("EMAIL".equals(channel) && mailer.configured()) { mailer.send(dest, subject, text); return; }
+        if ("EMAIL".equals(channel) && mailer.configured()) { mailer.send(dest, subject, code == null ? Emails.notice(subject, text) : Emails.code(code, 10)); return; }
         if (code == null) System.out.println("NOTICE for " + dest + ": " + subject);
         else if (logCodes) System.out.println("OTP CODE for " + dest + ": " + code);
         else System.err.println("A code was requested by " + channel + " but no provider is configured");

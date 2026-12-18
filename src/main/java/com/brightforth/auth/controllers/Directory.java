@@ -3,6 +3,7 @@ package com.brightforth.auth.controllers;
 import com.brightforth.auth.clients.HttpClients;
 import com.brightforth.auth.clients.SocialClient;
 import com.brightforth.auth.models.User;
+import com.brightforth.auth.services.Emails;
 import com.brightforth.auth.services.Mailer;
 import java.security.Principal;
 import java.time.Duration;
@@ -132,7 +133,7 @@ public class Directory {
         if (req.userId() == null || req.subject() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "userId and subject are required");
         User u = mongo.findById(req.userId(), User.class);
         if (u == null || u.email == null || !mailer.configured()) return;
-        String text = (req.title() == null ? "" : req.title() + "\n\n") + (req.message() == null ? "" : req.message());
-        mailer.send(u.email, req.subject().replaceAll("[\\r\\n]+", " "), text);
+        String subject = req.subject().replaceAll("[\\r\\n]+", " ");
+        mailer.send(u.email, subject, Emails.message(req.title() == null || req.title().isBlank() ? subject : req.title(), req.message()));
     }
 }

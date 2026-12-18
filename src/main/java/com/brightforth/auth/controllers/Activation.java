@@ -3,6 +3,7 @@ package com.brightforth.auth.controllers;
 import com.brightforth.auth.models.User;
 import com.brightforth.auth.repositories.MongoThrottleStore;
 import com.brightforth.auth.services.LoginThrottle;
+import com.brightforth.auth.services.Emails;
 import com.brightforth.auth.services.Mailer;
 import com.brightforth.auth.services.SecondStep;
 import com.brightforth.auth.services.Settings;
@@ -71,8 +72,7 @@ public class Activation {
                 .append("sentAt", new Date()).append("expiresAt", Date.from(Instant.now().plus(Duration.ofHours(24)))), COLLECTION);
         String link = publicUrl + "/api/v1/auth/activate?token=" + token;
         if (mailer.configured()) {
-            mailer.send(u.email, "Activate your Brightforth account", "Welcome to Brightforth. Open this link to activate your account:\n\n"
-                    + link + "\n\nIt works for 24 hours. If you did not create this account, ignore this email.");
+            mailer.send(u.email, "Activate your Brightforth account", Emails.activation(link));
         } else if (logCodes) {
             System.out.println("ACTIVATION LINK for " + u.email + ": " + link);
         } else {

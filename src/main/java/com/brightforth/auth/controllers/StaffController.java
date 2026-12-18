@@ -140,7 +140,7 @@ public class StaffController {
         }
         u.passwordHash = bcrypt.encode(invite ? randomPassword() : req.password());
         User saved = mongo.insert(u);
-        if (invite) mailer.passwordReset(saved.email, resets.create(saved.id));
+        if (invite) mailer.invite(saved.email, resets.create(saved.id));
         audit.record(me.getName(), "user.create:" + saved.role, saved.id, http.getRemoteAddr());
         return view(saved);
     }

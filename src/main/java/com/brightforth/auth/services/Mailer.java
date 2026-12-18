@@ -1,8 +1,11 @@
 package com.brightforth.auth.services;
 
+import com.brightforth.auth.utils.MailCredentials;
+import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeMessage;
 import java.util.concurrent.CompletableFuture;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.mail.javamail.MimeMessageHelper;
 
 /** Sends mail through SMTP when MAIL_HOST is set. Without it, codes can be printed in the log for development. */
 public final class Mailer {
@@ -11,18 +14,23 @@ public final class Mailer {
     private final boolean logCodes;
 
     public Mailer(String host, int port, String username, String password, String from, boolean logCodes) {
-        this.from = from;
+        String cleanHost = MailCredentials.plain(host);
+        String user = MailCredentials.plain(username);
+        String cleanFrom = MailCredentials.plain(from);
         this.logCodes = logCodes;
-        if (host.isBlank()) {
+        this.from = cleanFrom != null && !cleanFrom.isBlank() ? cleanFrom
+                : user != null && user.contains("@") ? user : "no-reply@brightforth.local";
+        if (cleanHost == null || cleanHost.isBlank()) {
             this.sender = null;
             return;
         }
         this.sender = new JavaMailSenderImpl();
-        sender.setHost(host);
+        sender.setHost(cleanHost);
         sender.setPort(port);
-        if (!username.isBlank()) {
-            sender.setUsername(username);
-            sender.setPassword(password);
+        sender.setDefaultEncoding("UTF-8");
+        if (user != null && !user.isBlank()) {
+            sender.setUsername(user);
+            sender.setPassword(MailCredentials.password(password, cleanHost));
             sender.getJavaMailProperties().setProperty("mail.smtp.auth", "true");
         }
         sender.getJavaMailProperties().setProperty("mail.smtp.starttls.enable", "true");
@@ -32,14 +40,21 @@ public final class Mailer {
         return sender != null;
     }
 
-    public void send(String to, String subject, String text) {
-        SimpleMailMessage m = new SimpleMailMessage();
-        m.setFrom(from);
-        m.setTo(to);
-        m.setSubject(subject);
-        m.setText(text);
-        CompletableFuture.runAsync(() -> sender.send(m)).exceptionally(e -> {
-            System.err.println("Could not send an email: " + e);
+    public void send(String to, String subject, Emails.Mail mail) {
+        CompletableFuture.runAsync(() -> {
+            try {
+                MimeMessage message = sender.createMimeMessage();
+                MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+                helper.setFrom(from.contains("<") ? new InternetAddress(from) : new InternetAddress(from, "Brightforth", "UTF-8"));
+                helper.setTo(to);
+                helper.setSubject(subject);
+                helper.setText(mail.text(), mail.html());
+                sender.send(message);
+            } catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+        }).exceptionally(e -> {
+            report("an email", e);
             return null;
         });
     }
@@ -50,14 +65,24 @@ public final class Mailer {
             else System.err.println("A password reset was requested but MAIL_HOST is not set");
             return;
         }
-        SimpleMailMessage m = new SimpleMailMessage();
-        m.setFrom(from);
-        m.setTo(email);
-        m.setSubject("Your Brightforth password reset code");
-        m.setText("Your code is " + code + ". It works for 15 minutes.\n\nIf you did not ask for this, you can ignore this email.");
-        CompletableFuture.runAsync(() -> sender.send(m)).exceptionally(e -> {
-            System.err.println("Could not send a password reset email: " + e);
-            return null;
-        });
+        send(email, "Your Brightforth password reset code", Emails.passwordReset(code));
+    }
+
+    public void invite(String email, String code) {
+        if (sender == null) {
+            if (logCodes) System.out.println("PASSWORD RESET CODE for " + email + ": " + code);
+            else System.err.println("An invitation was created but MAIL_HOST is not set");
+            return;
+        }
+        send(email, "Your Brightforth account is ready", Emails.invite(code));
+    }
+
+    private static void report(String what, Throwable e) {
+        String text = String.valueOf(e);
+        System.err.println("Could not send " + what + ": " + text);
+        if (text.contains("535") || text.contains("AuthenticationFailed") || text.contains("Username and Password not accepted")) {
+            System.err.println("The mail server refused the sign-in. For Gmail, MAIL_USERNAME is the full address and MAIL_PASSWORD is a 16 letter app password."
+                    + " Quotes and spaces around it are fine.");
+        }
     }
 }
