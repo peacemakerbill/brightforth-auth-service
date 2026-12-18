@@ -113,7 +113,7 @@
       "name": "mail.log-codes",
       "type": "java.lang.Boolean",
       "description": "Print password reset codes in the log when no SMTP host is set. Must be false in production. Env: MAIL_LOG_CODES.",
-      "defaultValue": true
+      "defaultValue": false
     },
     {
       "name": "sms.api-key",
@@ -123,7 +123,8 @@
     {
       "name": "sms.username",
       "type": "java.lang.String",
-      "description": "Africa's Talking username. Use sandbox for testing."
+      "description": "Africa's Talking username. Use sandbox for testing.",
+      "defaultValue": "sandbox"
     },
     {
       "name": "sms.sender-id",
@@ -133,7 +134,8 @@
     {
       "name": "social.public-url",
       "type": "java.lang.String",
-      "description": "Public address of this service. OAuth callback URLs are built from it."
+      "description": "Public address of this service. OAuth callback URLs and the links in activation emails are built from it. Env: AUTH_PUBLIC_URL.",
+      "defaultValue": "http://localhost:9101"
     },
     {
       "name": "social.test-base",
@@ -193,12 +195,19 @@
     {
       "name": "passkey.rp-id",
       "type": "java.lang.String",
-      "description": "WebAuthn relying party ID: the site's domain without scheme or port."
+      "description": "WebAuthn relying party ID: the site's domain without scheme or port.",
+      "defaultValue": "localhost"
     },
     {
       "name": "FIREBASE_CREDENTIALS_FILE",
       "type": "java.lang.String",
       "description": "Path to the Firebase service account JSON used for push notifications"
+    },
+    {
+      "name": "SOCIAL_SERVICE_URL",
+      "type": "java.lang.String",
+      "description": "Base URL of the social service, asked for follower and profile details. Env: SOCIAL_SERVICE_URL.",
+      "defaultValue": "http://localhost:9102"
     }
   ]
 }
