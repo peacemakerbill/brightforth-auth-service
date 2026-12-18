@@ -13,6 +13,7 @@ Java 21, Spring Boot 4.2, MongoDB. Runs on port `9101`.
 ## Contents
 
 - [What it does](#what-it-does)
+- [How it works](#how-it-works)
 - [Getting started](#getting-started)
 - [Configuration](#configuration)
 - [API](#api)
@@ -31,6 +32,89 @@ Java 21, Spring Boot 4.2, MongoDB. Runs on port `9101`.
 - KYC document review and sponsor applications
 - Roles: `USER`, `SPONSOR`, `MODERATOR`, `COMPLIANCE`, `FINANCE`, `ADMIN`
 - Data export and account deletion
+
+<img src="docs/assets/divider.svg" width="100%" alt="">
+
+## How it works
+
+Every other service trusts the tokens this one signs, so this is the service to understand first. The diagrams below move on their own and run in a loop. Each step is numbered in the order it happens.
+
+### Creating an account
+
+<img src="docs/assets/seq-register.svg" width="100%" alt="Sequence: register and activate an account">
+
+An account cannot sign in until its email or phone has been activated. The activation link and code are valid for 24 hours.
+
+### Signing in
+
+<img src="docs/assets/seq-login.svg" width="100%" alt="Sequence: sign in with a second step">
+
+The second step is chosen by the person. When it is on, the first request is answered with `428 Precondition Required` and the list of methods that are allowed: `totp` (an authenticator app) comes first when it is enabled, otherwise `otp` (a code by email or SMS). The app then repeats the request with the code.
+
+**Sign-in limits.** Failed attempts are counted, and a person who goes over a limit has to wait.
+
+| Counted by | Limit |
+|---|---|
+| One person from one address | 5 a minute, 15 in 15 minutes, 40 in 6 hours |
+| One address | 100 in 15 minutes |
+| One account | 100 in an hour |
+
+### Tokens and sessions
+
+<img src="docs/assets/seq-tokens.svg" width="100%" alt="Sequence: how other services verify a token">
+
+| Item | Lasts | Notes |
+|---|---|---|
+| Access token | 15 minutes | RS256 JWT, signed with the private key that only this service holds |
+| Session (refresh) | 30 days | Exchanged at `/api/v1/auth/refresh`, ended at `/api/v1/auth/logout` |
+| Activation link and code | 24 hours | Sent when the account is created |
+| Password reset code | 15 minutes | Sent by email or SMS |
+| One-time sign-in code | 10 minutes | Only for people who chose the `otp` second step |
+
+### Signing in with a social account
+
+<img src="docs/assets/seq-social.svg" width="100%" alt="Sequence: social sign-in with a verifier and a challenge">
+
+The app invents a random verifier and sends only its SHA-256 hash to start the sign-in. Only the app that started the sign-in knows the verifier, so a stolen ticket or code is of no use to anyone else.
+
+### Identity verification and sponsors
+
+Creating a campaign needs a verified identity, and some campaigns need an approved sponsor too.
+
+```mermaid
+stateDiagram-v2
+    [*] --> NONE
+    NONE --> PENDING : documents submitted
+    PENDING --> VERIFIED : staff approve
+    PENDING --> REJECTED : staff reject
+    REJECTED --> PENDING : documents submitted again
+    VERIFIED --> [*]
+```
+
+```mermaid
+stateDiagram-v2
+    [*] --> NONE
+    NONE --> PENDING : verified person applies
+    PENDING --> APPROVED : staff approve
+    PENDING --> REJECTED : staff reject
+```
+
+A sponsor application is refused until the identity is `VERIFIED`. Giving someone the `SPONSOR` role marks them `APPROVED`.
+
+### What is stored
+
+| Field | Values and meaning |
+|---|---|
+| `role` | `USER`, `SPONSOR`, `MODERATOR`, `COMPLIANCE`, `FINANCE`, `ADMIN` |
+| `status` | `ACTIVE`, `SUSPENDED` (until a date, then active again), `DEACTIVATED`, `BANNED`, `ARCHIVED`. Only `ACTIVE` accounts can sign in |
+| `kycStatus` | `NONE`, `PENDING`, `VERIFIED`, `REJECTED` |
+| `sponsorStatus` | `NONE`, `PENDING`, `APPROVED`, `REJECTED` |
+| `socialIds` | One entry per linked provider, written `provider:id` |
+| `idHash` | A keyed hash of the identity document number |
+| `totp`, `backupCodes` | Authenticator app secret and one-time backup codes |
+| `deleteAt` | Set when the person asks to delete the account |
+
+Passwords are stored as bcrypt hashes with cost 12 and never leave this service.
 
 ## Getting started
 
