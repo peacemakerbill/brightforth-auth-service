@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.core.io.ClassPathResource;
 
 class EmailsTest {
     @Test
@@ -20,8 +21,14 @@ class EmailsTest {
             assertFalse(mail.html().contains("{{"), mail.html());
             assertTrue(mail.html().contains("Brightforth"), mail.html());
             assertTrue(mail.html().contains("<h1"), mail.html());
+            assertTrue(mail.html().contains("cid:brightforth-logo"), mail.html());
             assertFalse(mail.text().isBlank());
         }
+    }
+
+    @Test
+    void theLogoPictureIsPackaged() {
+        assertTrue(new ClassPathResource("email-assets/brightforth-logo.png").exists());
     }
 
     @Test

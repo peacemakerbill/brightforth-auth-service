@@ -3,12 +3,17 @@ package com.brightforth.auth.services;
 import com.brightforth.auth.utils.MailCredentials;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
+import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 
 /** Sends mail through SMTP when MAIL_HOST is set. Without it, codes can be printed in the log for development. */
 public final class Mailer {
+    /** Read through this class's own loader: the sending thread is not an application thread and cannot see the jar's resources. */
+    private static final byte[] LOGO = logo();
+
     private final JavaMailSenderImpl sender;
     private final String from;
     private final boolean logCodes;
@@ -36,6 +41,14 @@ public final class Mailer {
         sender.getJavaMailProperties().setProperty("mail.smtp.starttls.enable", "true");
     }
 
+    private static byte[] logo() {
+        try (var in = Mailer.class.getResourceAsStream("/email-assets/brightforth-logo.png")) {
+            return in == null ? null : in.readAllBytes();
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     public boolean configured() {
         return sender != null;
     }
@@ -48,7 +61,12 @@ public final class Mailer {
                 helper.setFrom(from.contains("<") ? new InternetAddress(from) : new InternetAddress(from, "Brightforth", "UTF-8"));
                 helper.setTo(to);
                 helper.setSubject(subject);
-                helper.setText(mail.text(), mail.html());
+                String hosted = System.getenv("EMAIL_LOGO_URL");
+                boolean linked = hosted != null && !hosted.isBlank();
+                helper.setText(mail.text(), linked ? mail.html().replace("cid:brightforth-logo", hosted.strip()) : mail.html());
+                if (!linked && LOGO != null) {
+                    helper.addInline("brightforth-logo", new ByteArrayResource(LOGO), "image/png");
+                }
                 sender.send(message);
             } catch (Exception e) {
                 throw new IllegalStateException(e);
