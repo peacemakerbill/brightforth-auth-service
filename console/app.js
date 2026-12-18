@@ -35,15 +35,16 @@ boot('auth', [
   {title: 'Security', sub: 'Verification, one-time codes and two-factor.', render: () => {
     const base = '/api/v1/auth/security';
     const done = async () => { toast('Done'); store.token = null; const r = await api('auth', 'POST', '/api/v1/auth/refresh', {refreshToken: store.refresh}); adopt(r); refresh(); };
-    const verify = what => async () => { await api('auth', 'POST', `${base}/verify/${what}/send`, {}); const code = prompt('Code we sent to your ' + what); if (!code) return; await api('auth', 'POST', `${base}/verify/${what}/confirm`, {code}); await done(); };
+    const verify = what => async () => { await api('auth', 'POST', `${base}/verify/${what}/send`, {}); const code = await askOne('Verify your ' + what, 'Code', {text: 'We sent a code to your ' + what + '.'}); if (!code) return; await api('auth', 'POST', `${base}/verify/${what}/confirm`, {code}); await done(); };
     const u = store.user;
     return [h('div', {class: 'card'}, h('h3', {}, 'Verification'), h('p', {}, `Email: ${u.emailVerified ? 'verified' : 'not verified'}   Phone: ${u.phoneVerified ? 'verified' : 'not verified'}`), h('div', {class: 'row'}, btn('Verify email', verify('email')), btn('Verify phone', verify('phone')))),
       h('div', {class: 'card'}, h('h3', {}, 'One-time codes'), h('div', {class: 'row'}, btn('Send by email', async () => { await api('auth', 'PUT', base, {otpChannel: 'EMAIL'}); await done(); }), btn('Send by SMS', async () => { await api('auth', 'PUT', base, {otpChannel: 'SMS'}); await done(); }),
         btn(u.loginCode ? 'Stop asking for a code at sign-in' : 'Ask for a code at sign-in', async () => { await confirmed(x => api('auth', 'PUT', base, {loginCode: !u.loginCode}, x)); await done(); }))),
       h('div', {class: 'card'}, h('h3', {}, 'Authenticator app: ' + (u.totpEnabled ? 'on' : 'off')), h('div', {class: 'row'}, u.totpEnabled
-        ? btn('Turn off', async () => { const code = prompt('Code from your app, or a backup code'); if (!code) return; await api('auth', 'POST', base + '/2fa/disable', {code}); await done(); }, 'red')
-        : btn('Turn on', async () => { const s = await api('auth', 'POST', base + '/2fa/setup', {}); const code = prompt('Add this setup key to your authenticator app, then type the 6-digit code it shows:\n\n' + s.secret); if (!code) return;
-            const r = await api('auth', 'POST', base + '/2fa/enable', {code}); alert('Backup codes. Save them now:\n\n' + r.backupCodes.join('\n')); await done(); })))];
+        ? btn('Turn off', async () => { const code = await askOne('Turn off two-factor', 'Code from your app, or a backup code', {ok: 'Turn off'}); if (!code) return; await api('auth', 'POST', base + '/2fa/disable', {code}); await done(); }, 'red')
+        : btn('Turn on', async () => { const s = await api('auth', 'POST', base + '/2fa/setup', {}); const v = await dialog('Turn on two-factor', {text: 'Add this setup key to your authenticator app, then type the 6-digit code it shows.', pre: s.secret, ok: 'Turn on', fields: [{name: 'code', label: '6-digit code'}]});
+            const code = v && v.code.trim(); if (!code) return;
+            const r = await api('auth', 'POST', base + '/2fa/enable', {code}); await dialog('Backup codes', {text: 'Save these now. Each one works once.', pre: r.backupCodes.join('\n'), ok: 'I have saved them', cancel: null}); await done(); })))];
   }},
   {title: 'My devices', sub: 'Where you are signed in.', render: async () => {
     const rows = await api('auth', 'GET', '/api/v1/auth/security/sessions');
@@ -83,7 +84,11 @@ boot('auth', [
         const role = h('select', {}, ['USER', 'SPONSOR', 'MODERATOR', 'COMPLIANCE', 'FINANCE', 'ADMIN'].map(x => h('option', {value: x}, x)));
         role.value = u.role;
         role.addEventListener('change', () => attempt(act(() => api('auth', 'PUT', base + '/role', {role: role.value}))));
-        const st = (label, status) => btn(label, act(() => api('auth', 'PUT', base + '/status', {status, reason: status === 'ACTIVE' ? '' : (prompt('Reason (shown to the user)') || '')})), status === 'ACTIVE' ? '' : 'red');
+        const st = (label, status) => btn(label, act(async () => {
+          const reason = status === 'ACTIVE' ? '' : await askOne(label + ' ' + u.name, 'Reason (shown to the user)', {ok: label});
+          if (reason === null) throw new Error('Cancelled');
+          await api('auth', 'PUT', base + '/status', {status, reason});
+        }), status === 'ACTIVE' ? '' : 'red');
         return h('div', {class: 'card'}, h('h3', {}, `${u.name}  [${u.status}]`), h('p', {class: 'text muted'}, `${u.email}\n${u.phone}\nIdentity: ${u.kycStatus}   Sponsor: ${u.sponsorStatus}`),
           h('div', {class: 'row'}, role, u.status === 'ACTIVE' ? [st('Suspend', 'SUSPENDED'), st('Ban', 'BANNED'), st('Deactivate', 'DEACTIVATED'), st('Archive', 'ARCHIVED')] : st('Activate', 'ACTIVE'),
             btn('Send reset code', act(() => api('auth', 'POST', base + '/password-reset', {}))), btn('Sign out everywhere', act(() => api('auth', 'POST', base + '/logout', {})))));
