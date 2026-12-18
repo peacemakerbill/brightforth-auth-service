@@ -142,4 +142,5 @@ boot('auth', [
   {title: 'Sponsor decisions', admin: true, roles: ['COMPLIANCE'], sub: 'Approve or reject a sponsor application by user ID.', render: () =>
     form('Decision', [{name: 'id', label: 'User ID'}, {name: 'decision', label: 'Decision', options: ['Approve', 'Reject']}], 'Submit', async v => {
       await api('auth', 'POST', `/api/v1/admin/sponsors/${encodeURIComponent(v.id)}/decision`, {approve: v.decision === 'Approve'}); toast('Done'); })},
+  {title: 'Storage', admin: true, sub: 'Where this service keeps its files. A folder on this machine, or a NAS that is mounted on it.', render: () => storagePanel('auth', '/api/v1/admin/storage-settings')},
 ]);

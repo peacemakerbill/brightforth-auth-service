@@ -208,6 +208,41 @@
       "type": "java.lang.String",
       "description": "Base URL of the social service, asked for follower and profile details. Env: SOCIAL_SERVICE_URL.",
       "defaultValue": "http://localhost:9102"
+    },
+    {
+      "name": "STORAGE_MODE",
+      "type": "java.lang.String",
+      "description": "Where files are kept: LOCAL for a folder on this machine, NETWORK for a share that is already mounted (a NAS). An administrator can override it from the Storage tab of the console. Env: STORAGE_MODE."
+    },
+    {
+      "name": "STORAGE_ROOT",
+      "type": "java.lang.String",
+      "description": "The shared folder for files in LOCAL mode. Each service adds its own folder name under it. Env: STORAGE_ROOT."
+    },
+    {
+      "name": "STORAGE_ALLOWED_ROOTS",
+      "type": "java.lang.String",
+      "description": "Folders an administrator may choose in the console, as full paths separated by commas. Empty allows only STORAGE_ROOT and STORAGE_NETWORK_MOUNT_PATH. Env: STORAGE_ALLOWED_ROOTS."
+    },
+    {
+      "name": "STORAGE_NETWORK_MOUNT_PATH",
+      "type": "java.lang.String",
+      "description": "NETWORK mode: where the share is mounted on this machine, for example /mnt/nas. The service never mounts it. Env: STORAGE_NETWORK_MOUNT_PATH."
+    },
+    {
+      "name": "STORAGE_NETWORK_DIRECTORY",
+      "type": "java.lang.String",
+      "description": "NETWORK mode: the folder inside the share. Each service adds its own folder name under it. Env: STORAGE_NETWORK_DIRECTORY."
+    },
+    {
+      "name": "STORAGE_NETWORK_REQUIRE_MOUNT",
+      "type": "java.lang.String",
+      "description": "NETWORK mode: refuse to write unless the mount path really is a network share. Env: STORAGE_NETWORK_REQUIRE_MOUNT."
+    },
+    {
+      "name": "STORAGE_NETWORK_PROTOCOL",
+      "type": "java.lang.String",
+      "description": "NETWORK mode: SMB, NFS and so on. Only used in the message shown when the share is missing. Env: STORAGE_NETWORK_PROTOCOL."
     }
   ]
 }

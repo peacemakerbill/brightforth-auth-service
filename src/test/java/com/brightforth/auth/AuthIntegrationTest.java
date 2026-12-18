@@ -34,6 +34,8 @@ class AuthIntegrationTest {
         String priv = Base64.getEncoder().encodeToString(pair.getPrivate().getEncoded());
         String pub = Base64.getEncoder().encodeToString(pair.getPublic().getEncoded());
         String keyring = Files.createTempDirectory("brightforth-test").resolve("keyring").toString();
+        String files = Files.createTempDirectory("brightforth-test-files").toString();
+        r.add("storage.root", () -> files);
         r.add("spring.mongodb.uri", () -> System.getenv("BRIGHTFORTH_TEST_MONGODB_URI"));
         r.add("jwt.private-key", () -> priv);
         r.add("jwt.public-key", () -> pub);

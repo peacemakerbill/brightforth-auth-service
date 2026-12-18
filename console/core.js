@@ -215,6 +215,67 @@ function socialButtons() {
   return box;
 }
 
+/** The Storage tab: where this service keeps its files. `base` is the API path of the storage settings. */
+function pickFolder(svc, base, start, done) {
+  let m;
+  const body = h('div', {});
+  const close = v => { m.remove(); if (v) done(v); };
+  const open = async path => {
+    try {
+      const l = await api(svc, 'GET', `${base}/browse?path=${encodeURIComponent(path || '')}`);
+      body.replaceChildren(
+        h('p', {class: 'muted'}, l.top ? 'Folders you may choose from' : l.path + (l.exists ? '' : ' (will be created)') + (l.freeMb != null ? `  |  ${Number(l.freeMb).toLocaleString()} MB free` : '')),
+        h('div', {class: 'row'},
+          l.parent != null ? btn('Up', () => open(l.parent), 'alt') : null,
+          l.canCreate ? btn('New folder', async () => {
+            const n = await askOne('New folder', 'Folder name', {ok: 'Create'});
+            if (n) open((await api(svc, 'POST', `${base}/folders`, {parent: l.path, name: n})).path);
+          }, 'alt') : null,
+          l.top ? null : btn('Use this folder', async () => close(l.path))),
+        ...(l.folders.length
+          ? l.folders.map(x => h('button', {class: 'btn alt', type: 'button', style: 'display:block;margin:4px 0', onclick: () => attempt(() => open(x.path))}, x.name))
+          : [h('p', {class: 'muted'}, l.top ? 'No folder is allowed yet. Set STORAGE_ALLOWED_ROOTS in the .env file.' : 'No folders here')]));
+    } catch (e) { toast(e.message); }
+  };
+  m = h('div', {class: 'modal', onclick: ev => { if (ev.target === m) close(null); }},
+    h('div', {class: 'sheet'}, h('h3', {}, 'Choose a folder'), body, h('div', {class: 'row'}, btn('Close', () => close(null), 'alt'))));
+  document.body.append(m);
+  open(start);
+}
+async function storagePanel(svc, base) {
+  const v = await api(svc, 'GET', base), a = v.attachments, env = a.env;
+  const mode = h('select', {name: 'mode'}, ['LOCAL', 'NETWORK'].map(o => h('option', {value: o}, o === 'LOCAL' ? 'LOCAL (a folder on this server)' : 'NETWORK (a share mounted on this server, such as a NAS)')));
+  mode.value = a.mode;
+  const required = h('select', {name: 'networkRequireMount'}, [h('option', {value: 'true'}, 'Yes, refuse to write when it is not mounted'), h('option', {value: 'false'}, 'No, write even if it is not mounted')]);
+  required.value = String(a.networkRequireMount);
+  const root = field({name: 'root', label: 'Folder', value: a.root, hint: '/home/you/BrightForth/social'});
+  const mount = field({name: 'networkMountPath', label: 'Where the share is mounted', value: a.networkMountPath, hint: '/mnt/nas'});
+  const directory = field({name: 'networkDirectory', label: 'Folder inside the share', value: a.networkDirectory, hint: 'BrightForth/social'});
+  const local = h('div', {class: 'grid'}, root, h('div', {}, btn('Browse', () => pickFolder(svc, base, root.querySelector('input').value, p => { root.querySelector('input').value = p; }), 'alt')));
+  const network = h('div', {class: 'grid'}, mount, h('div', {}, btn('Browse', () => pickFolder(svc, base, mount.querySelector('input').value, p => { mount.querySelector('input').value = p; }), 'alt')), directory, h('label', {}, 'Mount check', required));
+  const f = h('form', {class: 'card'}, h('h3', {}, 'Change where files are kept'), h('div', {class: 'grid'}, h('label', {}, 'Kind of storage', mode)), local, network);
+  const show = () => { local.style.display = mode.value === 'LOCAL' ? '' : 'none'; network.style.display = mode.value === 'NETWORK' ? '' : 'none'; };
+  mode.addEventListener('change', show); show();
+  const read = () => {
+    const d = Object.fromEntries(new FormData(f));
+    return {mode: d.mode, root: d.root, networkMountPath: d.networkMountPath, networkDirectory: d.networkDirectory, networkRequireMount: d.networkRequireMount !== 'false'};
+  };
+  f.addEventListener('submit', ev => ev.preventDefault());
+  f.append(h('div', {class: 'row'},
+    btn('Test', async () => {
+      const r = await api(svc, 'POST', `${base}/attachments/check`, read());
+      toast(r.ok ? `It works. ${r.freeMb != null ? Number(r.freeMb).toLocaleString() + ' MB free at ' : ''}${r.location}` : r.problem);
+    }, 'alt'),
+    btn('Save', async () => { await api(svc, 'PUT', `${base}/attachments`, read()); toast('Saved. New files go there now, and older files are still found.'); refresh(); }),
+    a.source === 'DASHBOARD' ? btn('Reset to .env', async () => { await api(svc, 'DELETE', `${base}/attachments`); toast('Back to the .env values'); refresh(); }, 'alt') : null));
+  const now = h('div', {class: 'card'}, h('h3', {}, 'In use now'), h('p', {class: 'text'}, a.location),
+    h('p', {class: 'muted'}, `${a.mode === 'NETWORK' ? 'Network share' : 'Local folder'}  |  set from ${a.source === 'DASHBOARD' ? 'this dashboard' : 'the .env file'}${a.freeMb != null ? `  |  ${Number(a.freeMb).toLocaleString()} MB free` : ''}`),
+    a.ready ? h('span', {class: 'ok'}, 'Ready') : h('span', {class: 'bad'}, a.problem || 'Not ready'));
+  const from = h('div', {class: 'card'}, h('h3', {}, 'In the .env file'),
+    h('p', {class: 'muted'}, env.mode === 'NETWORK' ? `NETWORK: ${env.networkMountPath} / ${env.networkDirectory}` : `LOCAL: ${env.root}`),
+    h('p', {class: 'muted'}, 'Folders you may choose from: ' + (v.allowedRoots.length ? v.allowedRoots.join(', ') : 'none')));
+  return [now, f, from];
+}
 let TABS = [], current = 0, cleanup = null;
 async function show(i) {
   if (cleanup) { cleanup(); cleanup = null; }

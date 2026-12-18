@@ -1,16 +1,20 @@
 package com.brightforth.auth.services;
 
+import com.brightforth.auth.storage.Storage;
+import com.brightforth.auth.storage.StoredFile;
 import com.mongodb.client.gridfs.GridFSBucket;
 import com.mongodb.client.gridfs.GridFSBuckets;
 import com.mongodb.client.gridfs.model.GridFSFile;
-import com.mongodb.client.gridfs.model.GridFSUploadOptions;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.time.Instant;
+import java.time.YearMonth;
 import java.util.Date;
 import java.util.HexFormat;
 import javax.crypto.Mac;
@@ -18,20 +22,33 @@ import javax.crypto.spec.SecretKeySpec;
 import org.bson.Document;
 import org.bson.types.ObjectId;
 import org.springframework.data.mongodb.core.MongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Identity documents, kept in GridFS. They are only reachable through links that expire after five minutes. */
+/**
+ * Identity documents. They are only reachable through links that expire after five minutes.
+ *
+ * New documents are files in the storage folder (see the Storage tab of the console), with a record in the database of who
+ * uploaded each one and where it is. Documents uploaded before that are still in GridFS and are still served and erased.
+ */
 @Component
 public class KycFiles {
     public record Stored(byte[] data, String contentType) {}
 
+    static final String FILES = "kyc_stored";
+    private static final java.util.regex.Pattern LEGACY_ID = java.util.regex.Pattern.compile("[a-f0-9]{24}");
+    private static final java.util.regex.Pattern FILE_ID = java.util.regex.Pattern.compile("[a-f0-9]{32}");
+
     private final MongoTemplate mongo;
+    private final Storage storage;
     private final byte[] key = new byte[32];
 
-    public KycFiles(MongoTemplate mongo) {
+    public KycFiles(MongoTemplate mongo, Storage storage) {
         this.mongo = mongo;
+        this.storage = storage;
         new SecureRandom().nextBytes(key);
     }
 
@@ -43,17 +60,32 @@ public class KycFiles {
         String type = sniff(data);
         if (type == null) throw bad("Upload a JPG, PNG or PDF file");
         if (data.length > 8 * 1024 * 1024) throw bad("The file must be 8 MB or smaller");
-        long recent = mongo.getCollection("kyc_files.files").countDocuments(new Document("metadata.owner", userId)
-                .append("uploadDate", new Document("$gt", Date.from(Instant.now().minusSeconds(3600)))));
+        long recent = mongo.count(Query.query(Criteria.where("owner").is(userId)
+                .and("createdAt").gt(Date.from(Instant.now().minusSeconds(3600)))), FILES);
         if (recent >= 20) throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many uploads. Try again in an hour");
-        ObjectId id = bucket().uploadFromStream("kyc", new ByteArrayInputStream(data), new GridFSUploadOptions()
-                .metadata(new Document("owner", userId).append("contentType", type)));
-        return "file:" + id.toHexString();
+        byte[] raw = new byte[16];
+        new SecureRandom().nextBytes(raw);
+        String id = HexFormat.of().formatHex(raw);
+        StoredFile saved = storage.store(data, "kyc/" + YearMonth.now(), id + "." + extension(type));
+        try {
+            mongo.insert(new Document("_id", id).append("owner", userId).append("contentType", type).append("size", data.length)
+                    .append("path", saved.relativePath()).append("sha256", saved.sha256()).append("createdAt", new Date()), FILES);
+        } catch (RuntimeException e) {
+            storage.delete(saved.relativePath());
+            throw e;
+        }
+        return "file:" + id;
     }
 
     public void requireOwned(String userId, String ref) {
-        GridFSFile f = ref != null && ref.matches("file:[a-f0-9]{24}") ? find(ref.substring(5)) : null;
-        if (f == null || !userId.equals(f.getMetadata().getString("owner"))) throw bad("Upload your document and selfie first");
+        if (ref != null && ref.matches("file:[a-f0-9]{32}")) {
+            Document d = mongo.findById(ref.substring(5), Document.class, FILES);
+            if (d != null && userId.equals(d.getString("owner"))) return;
+        } else {
+            GridFSFile f = ref != null && ref.matches("file:[a-f0-9]{24}") ? find(ref.substring(5)) : null;
+            if (f != null && userId.equals(f.getMetadata().getString("owner"))) return;
+        }
+        throw bad("Upload your document and selfie first");
     }
 
     private GridFSFile find(String id) {
@@ -61,7 +93,17 @@ public class KycFiles {
     }
 
     public Stored read(String id) {
-        GridFSFile f = id.matches("[a-f0-9]{24}") ? find(id) : null;
+        if (FILE_ID.matcher(id).matches()) {
+            Document d = mongo.findById(id, Document.class, FILES);
+            Path file = d == null ? null : storage.open(d.getString("path"));
+            if (file == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "File not found");
+            try {
+                return new Stored(Files.readAllBytes(file), d.getString("contentType"));
+            } catch (IOException e) {
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "File storage is not available right now");
+            }
+        }
+        GridFSFile f = LEGACY_ID.matcher(id).matches() ? find(id) : null;
         if (f == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "File not found");
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         bucket().downloadToStream(f.getObjectId(), out);
@@ -69,6 +111,10 @@ public class KycFiles {
     }
 
     public void deleteAllOf(String userId) {
+        for (Document d : mongo.find(Query.query(Criteria.where("owner").is(userId)), Document.class, FILES)) {
+            storage.delete(d.getString("path"));
+            mongo.remove(Query.query(Criteria.where("_id").is(d.get("_id"))), FILES);
+        }
         GridFSBucket b = bucket();
         for (GridFSFile f : b.find(new Document("metadata.owner", userId))) b.delete(f.getObjectId());
     }
@@ -91,6 +137,14 @@ public class KycFiles {
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    private static String extension(String type) {
+        return switch (type) {
+            case "image/jpeg" -> "jpg";
+            case "image/png" -> "png";
+            default -> "pdf";
+        };
     }
 
     public static String sniff(byte[] d) {

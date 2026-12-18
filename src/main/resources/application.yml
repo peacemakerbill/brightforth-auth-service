@@ -31,6 +31,16 @@ kyc:
   hash-pepper-previous: ${KYC_HASH_PEPPER_PREVIOUS:}
   keyring-file: ${KYC_KEYRING_FILE:.kyc-keyring}
 
+storage:
+  mode: ${STORAGE_MODE:LOCAL}
+  root: ${STORAGE_ROOT:${user.home}/MyProjects/file-storage/BrightForth}/auth
+  allowed-roots: ${STORAGE_ALLOWED_ROOTS:${STORAGE_ROOT:${user.home}/MyProjects/file-storage/BrightForth},${STORAGE_NETWORK_MOUNT_PATH:/mnt/brightforth}}
+  network:
+    protocol: ${STORAGE_NETWORK_PROTOCOL:SMB}
+    mount-path: ${STORAGE_NETWORK_MOUNT_PATH:}
+    directory: ${STORAGE_NETWORK_DIRECTORY:BrightForth}/auth
+    require-mount: ${STORAGE_NETWORK_REQUIRE_MOUNT:true}
+
 admin:
   email: ${ADMIN_EMAIL:}
   password: ${ADMIN_PASSWORD:}
