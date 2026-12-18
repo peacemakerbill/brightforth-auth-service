@@ -5,9 +5,12 @@ const details = (u = {}) => [
   {name: 'address1', label: 'Address line 1', value: u.address1}, {name: 'address2', label: 'Address line 2 (optional)', value: u.address2},
   {name: 'city', label: 'City or town', value: u.city}, {name: 'region', label: 'County, state or province', value: u.region},
   {name: 'postalCode', label: 'Postal code (optional)', value: u.postalCode}];
-window.signedOutExtras = start => [form('Create an account', [...details(), {name: 'email', label: 'Email', type: 'email'},
-  {name: 'password', label: 'Password (10+ characters)', type: 'password'}], 'Register', async v => {
-    adopt(await api('auth', 'POST', '/api/v1/auth/register', v));
+const MUST = new Set(['firstName', 'lastName', 'dateOfBirth', 'phone', 'country', 'address1', 'city']);
+window.signedOutExtras = start => [form('Create an account', [...details().map(f => MUST.has(f.name) ? {...f, required: true, label: f.label.replace(' (optional)', '')} : f),
+  {name: 'email', label: 'Email', type: 'email', required: true}, {name: 'password', label: 'Password (10+ characters)', type: 'password', required: true}], 'Register', async v => {
+    const r = await api('auth', 'POST', '/api/v1/auth/register', Object.fromEntries(Object.entries(v).filter(([, x]) => x !== '')));
+    adopt(r);
+    if (r.user?.activationRequired) toast('Check your email for the activation link');
     start();
   })];
 boot('auth', [
