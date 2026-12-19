@@ -208,7 +208,14 @@ public class AuthController {
         if (!emailProved) Passwords.check(req.password());
         User saved = mongo.insert(u);
         if (!emailProved) activation.send(saved);
-        return session(saved);
+        if (emailProved || !activation.pending(saved)) return session(saved);
+        // Nobody is signed in until they open the link we emailed.
+        Map<String, Object> waiting = new java.util.LinkedHashMap<>();
+        waiting.put("activationRequired", true);
+        waiting.put("email", saved.email);
+        waiting.put("message", "Your account is created. We sent an activation link to " + saved.email
+                + ". Open it to activate your account, then sign in.");
+        return waiting;
     }
 
     @PutMapping("/api/v1/auth/me")
@@ -309,6 +316,8 @@ public class AuthController {
         }
         if (u == null || !bcrypt.matches(req.password(), u.passwordHash)) throw bad();
         requireActive(u);
+        if (activation.pending(u)) succeeded.run();
+        requireActivated(u, true);
         try {
             if ("prompt".equals(req.method()) && secondStep.required(u)) {
                 throw secondStep.need(u, "prompt", "Open Brightforth on a device where you are signed in and enter this number",
@@ -331,6 +340,7 @@ public class AuthController {
         User u = mongo.findById(r.userId(), User.class);
         if (u == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Your session has ended. Sign in again");
         requireActive(u);
+        requireActivated(u, false);
         return tokens(u, r.refreshToken());
     }
 
@@ -463,6 +473,13 @@ public class AuthController {
             case "BANNED" -> "Your account has been banned" + why;
             default -> "Your account is not active. Contact support" + why;
         });
+    }
+
+    /** Someone who has not opened their activation link cannot sign in. Signing in sends a fresh link, at most every 30 seconds. */
+    private void requireActivated(User u, boolean sendLink) {
+        if (!activation.pending(u)) return;
+        if (sendLink) activation.remind(u);
+        throw new com.brightforth.auth.exceptions.ActivationRequired(u.email);
     }
 
     private User load(String id) {

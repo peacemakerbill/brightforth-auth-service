@@ -25,6 +25,12 @@ public class WebConfig {
         return ResponseEntity.status(e.getStatusCode()).body(Map.of("message", String.valueOf(e.getReason())));
     }
 
+    @ExceptionHandler(com.brightforth.auth.exceptions.ActivationRequired.class)
+    public ResponseEntity<Map<String, String>> activation(com.brightforth.auth.exceptions.ActivationRequired e) {
+        return ResponseEntity.status(403).body(Map.of("message", String.valueOf(e.getReason()),
+                "code", "ACTIVATION_REQUIRED", "email", String.valueOf(e.email())));
+    }
+
     @ExceptionHandler(StepRequired.class)
     public ResponseEntity<Map<String, Object>> step(StepRequired e) {
         return ResponseEntity.status(428).body(e.body());

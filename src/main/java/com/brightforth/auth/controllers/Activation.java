@@ -80,6 +80,13 @@ public class Activation {
         }
     }
 
+    /** Sends a fresh link, unless one went out in the last 30 seconds. */
+    public void remind(User u) {
+        boolean recent = mongo.exists(Query.query(Criteria.where("userId").is(u.id)
+                .and("sentAt").gt(Date.from(Instant.now().minusSeconds(30)))), COLLECTION);
+        if (!recent) send(u);
+    }
+
     @PostMapping("/activation/resend")
     public Map<String, String> resend(@RequestBody Resend req, HttpServletRequest http) {
         String typed = req.email() == null ? "" : req.email().trim().toLowerCase(Locale.ROOT);
