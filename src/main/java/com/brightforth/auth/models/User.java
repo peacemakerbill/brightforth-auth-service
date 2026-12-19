@@ -14,6 +14,8 @@ public class User {
     public String middleName;
     public String lastName;
     @Indexed(unique = true, sparse = true) public String username;
+    /** When the person last picked a new username themselves. */
+    public java.util.Date usernameChangedAt;
     /** ISO 3166 alpha-2, for example KE */
     public String country;
     public String address1;
