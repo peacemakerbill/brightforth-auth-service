@@ -4,13 +4,29 @@ import com.brightforth.auth.utils.MailCredentials;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import java.io.IOException;
-import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.springframework.core.io.ByteArrayResource;
+import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.mail.javamail.MimeMessageHelper;
 
-/** Sends mail through SMTP when MAIL_HOST is set. Without it, codes can be printed in the log for development. */
+/**
+ * Sends mail through SMTP when MAIL_HOST is set. Without it, codes can be printed in the log for development.
+ *
+ * Sending never holds up the person who asked for the mail. Every message goes to one shared pool of mail threads (4 at a
+ * time, up to 1000 waiting), the connection has time limits so a slow server cannot tie a thread up for long, a message
+ * that fails for a passing reason is tried once more, and the first connection is opened while the service starts, so
+ * the first code a person asks for is not slower than the rest.
+ */
 public final class Mailer {
+    private static final ThreadPoolExecutor POOL = pool();
+    private static final AtomicBoolean WARMED = new AtomicBoolean();
+
     /** Read through this class's own loader: the sending thread is not an application thread and cannot see the jar's resources. */
     private static final byte[] LOGO = logo();
 
@@ -39,6 +55,31 @@ public final class Mailer {
             sender.getJavaMailProperties().setProperty("mail.smtp.auth", "true");
         }
         sender.getJavaMailProperties().setProperty("mail.smtp.starttls.enable", "true");
+        sender.getJavaMailProperties().setProperty("mail.smtp.connectiontimeout", "8000");
+        sender.getJavaMailProperties().setProperty("mail.smtp.timeout", "15000");
+        sender.getJavaMailProperties().setProperty("mail.smtp.writetimeout", "15000");
+        if (WARMED.compareAndSet(false, true)) POOL.execute(() -> warm(sender));
+    }
+
+    private static ThreadPoolExecutor pool() {
+        AtomicInteger count = new AtomicInteger();
+        ThreadPoolExecutor made = new ThreadPoolExecutor(4, 4, 30, TimeUnit.SECONDS, new LinkedBlockingQueue<>(1000), task -> {
+            Thread thread = new Thread(task, "mail-" + count.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        });
+        made.allowCoreThreadTimeOut(true);
+        return made;
+    }
+
+    /** Opens one connection ahead of time, so the mail classes are loaded and the server's name is already looked up. */
+    private static void warm(JavaMailSenderImpl sender) {
+        try {
+            sender.createMimeMessage();
+            sender.testConnection();
+        } catch (Exception e) {
+            System.err.println("The mail server could not be reached when the service started: " + e.getMessage());
+        }
     }
 
     private static byte[] logo() {
@@ -54,27 +95,51 @@ public final class Mailer {
     }
 
     public void send(String to, String subject, Emails.Mail mail) {
-        CompletableFuture.runAsync(() -> {
+        if (sender == null) {
+            System.err.println("Could not send an email: MAIL_HOST is not set");
+            return;
+        }
+        try {
+            POOL.execute(() -> deliver(to, subject, mail));
+        } catch (RejectedExecutionException e) {
+            System.err.println("Could not send an email: too many are waiting to be sent");
+        }
+    }
+
+    private void deliver(String to, String subject, Emails.Mail mail) {
+        for (int attempt = 1; ; attempt++) {
             try {
-                MimeMessage message = sender.createMimeMessage();
-                MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-                helper.setFrom(from.contains("<") ? new InternetAddress(from) : new InternetAddress(from, "Brightforth", "UTF-8"));
-                helper.setTo(to);
-                helper.setSubject(subject);
-                String hosted = System.getenv("EMAIL_LOGO_URL");
-                boolean linked = hosted != null && !hosted.isBlank();
-                helper.setText(mail.text(), linked ? mail.html().replace("cid:brightforth-logo", hosted.strip()) : mail.html());
-                if (!linked && LOGO != null) {
-                    helper.addInline("brightforth-logo", new ByteArrayResource(LOGO), "image/png");
-                }
-                sender.send(message);
+                sender.send(build(to, subject, mail));
+                return;
             } catch (Exception e) {
-                throw new IllegalStateException(e);
+                if (attempt >= 2 || !(e instanceof MailSendException)) {
+                    report("an email", e);
+                    return;
+                }
+                try {
+                    Thread.sleep(700);
+                } catch (InterruptedException stop) {
+                    Thread.currentThread().interrupt();
+                    report("an email", e);
+                    return;
+                }
             }
-        }).exceptionally(e -> {
-            report("an email", e);
-            return null;
-        });
+        }
+    }
+
+    private MimeMessage build(String to, String subject, Emails.Mail mail) throws Exception {
+        MimeMessage message = sender.createMimeMessage();
+        MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+        helper.setFrom(from.contains("<") ? new InternetAddress(from) : new InternetAddress(from, "Brightforth", "UTF-8"));
+        helper.setTo(to);
+        helper.setSubject(subject);
+        String hosted = System.getenv("EMAIL_LOGO_URL");
+        boolean linked = hosted != null && !hosted.isBlank();
+        helper.setText(mail.text(), linked ? mail.html().replace("cid:brightforth-logo", hosted.strip()) : mail.html());
+        if (!linked && LOGO != null) {
+            helper.addInline("brightforth-logo", new ByteArrayResource(LOGO), "image/png");
+        }
+        return message;
     }
 
     public void passwordReset(String email, String code) {
