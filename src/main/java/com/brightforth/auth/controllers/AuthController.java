@@ -390,8 +390,10 @@ public class AuthController {
     public Map<String, Object> internalUser(@PathVariable String id) {
         // Other services get only what they need. No address, phone or date of birth.
         User u = load(id);
-        return Map.of("id", u.id, "name", u.name, "role", u.role,
-                "kycStatus", u.kycStatus, "sponsorStatus", u.sponsorStatus);
+        Map<String, Object> out = new java.util.LinkedHashMap<>(Map.of("id", u.id, "name", u.name, "role", u.role,
+                "kycStatus", u.kycStatus, "sponsorStatus", u.sponsorStatus));
+        if (u.username != null) out.put("username", u.username);
+        return out;
     }
 
     /**

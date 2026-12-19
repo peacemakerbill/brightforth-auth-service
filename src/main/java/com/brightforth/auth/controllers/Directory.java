@@ -5,8 +5,10 @@ import com.brightforth.auth.clients.SocialClient;
 import com.brightforth.auth.models.User;
 import com.brightforth.auth.services.Emails;
 import com.brightforth.auth.services.Mailer;
+import com.brightforth.auth.services.Pictures;
 import java.security.Principal;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -29,8 +31,9 @@ import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
 /**
- * Who a person is, as the other services see them. Only public fields leave here: id, username and names. An email
- * address or role is included only when people ask about themselves.
+ * Who a person is, as the other services see them: id, username, names and the pictures they chose. An email address
+ * or role is included only when people ask about themselves. A search also finds people by the start of their email
+ * address, and shows the address only for people who have not hidden it from their profile.
  */
 @RestController
 public class Directory {
@@ -40,14 +43,16 @@ public class Directory {
     private final MongoTemplate mongo;
     private final Mailer mailer;
     private final SocialClient social;
+    private final Pictures pictures;
 
-    public Directory(MongoTemplate mongo,
+    public Directory(MongoTemplate mongo, Pictures pictures,
                      @Value("${mail.host:}") String mailHost, @Value("${mail.port:587}") int mailPort,
                      @Value("${mail.username:}") String mailUser, @Value("${mail.password:}") String mailPassword,
                      @Value("${mail.from:no-reply@brightforth.local}") String mailFrom,
                      @Value("${mail.log-codes:false}") boolean logCodes,
                      @Value("${SOCIAL_SERVICE_URL:http://localhost:9102}") String social) {
         this.mongo = mongo;
+        this.pictures = pictures;
         this.mailer = new Mailer(mailHost, mailPort, mailUser, mailPassword, mailFrom, logCodes);
         this.social = HttpClients.asUser(SocialClient.class, social, Duration.ofSeconds(5));
     }
@@ -66,6 +71,21 @@ public class Directory {
         return m;
     }
 
+    private static boolean hides(User u, String part) {
+        return u.hidden != null && u.hidden.contains(part);
+    }
+
+    private List<Map<String, Object>> summaries(List<User> users, boolean withEmail) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (User u : users) {
+            Map<String, Object> m = summary(u);
+            if (withEmail && !hides(u, "email")) m.put("email", u.email);
+            out.add(m);
+        }
+        pictures.addTo(out);
+        return out;
+    }
+
     @GetMapping(BASE + "/me")
     public Map<String, Object> me(Principal who) {
         User u = mongo.findById(who.getName(), User.class);
@@ -73,6 +93,7 @@ public class Directory {
         Map<String, Object> m = summary(u);
         m.put("email", u.email);
         m.put("role", u.role);
+        pictures.addTo(List.of(m));
         return m;
     }
 
@@ -80,7 +101,9 @@ public class Directory {
     public Map<String, Object> user(@PathVariable String id) {
         User u = mongo.findById(id, User.class);
         if (u == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Person not found");
-        return summary(u);
+        Map<String, Object> m = summary(u);
+        pictures.addTo(List.of(m));
+        return m;
     }
 
     @GetMapping(BASE + "/search")
@@ -88,13 +111,16 @@ public class Directory {
         String q = query.trim();
         if (q.length() < 2 || q.length() > 80) return List.of();
         String like = Pattern.quote(q);
-        Criteria match = new Criteria().orOperator(Criteria.where("username").regex(like, "i"), Criteria.where("name").regex(like, "i"));
-        return mongo.find(Query.query(new Criteria().andOperator(visible(), match)).limit(20), User.class).stream().map(this::summary).toList();
+        Criteria byEmail = new Criteria().andOperator(
+                Criteria.where("email").regex("^" + like, "i"), Criteria.where("hidden").ne("email"));
+        Criteria match = new Criteria().orOperator(
+                Criteria.where("username").regex(like, "i"), Criteria.where("name").regex(like, "i"), byEmail);
+        return summaries(mongo.find(Query.query(new Criteria().andOperator(visible(), match)).limit(20), User.class), true);
     }
 
     @GetMapping(BASE + "/users")
     public List<Map<String, Object>> users() {
-        return mongo.find(Query.query(visible()).limit(50), User.class).stream().map(this::summary).toList();
+        return summaries(mongo.find(Query.query(visible()).limit(50), User.class), false);
     }
 
     @GetMapping(BASE + "/me/following")
@@ -115,8 +141,7 @@ public class Directory {
 
     private List<Map<String, Object>> people(List<String> ids) {
         if (ids == null || ids.isEmpty()) return List.of();
-        return mongo.find(Query.query(new Criteria().andOperator(visible(), Criteria.where("id").in(ids))), User.class)
-                .stream().map(this::summary).toList();
+        return summaries(mongo.find(Query.query(new Criteria().andOperator(visible(), Criteria.where("id").in(ids))), User.class), false);
     }
 
     private <T> T ask(Supplier<T> call) {
