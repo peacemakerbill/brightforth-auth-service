@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="referrer" content="same-origin">
+<title>Brightforth</title>
+<link rel="icon" href="__ICON__">
+<style>
+:root{--ink:#101014;--paper:#f6f6f8;--card:#ffffff;--line:#e6e6ea;--muted:#6a6a75;--coral:#ff5a36;--coral-dark:#e9441f;--ok:#1b8f5a;--shadow:0 30px 70px rgba(16,16,20,.10)}
+@media (prefers-color-scheme:dark){:root{--ink:#f6f6f8;--paper:#0b0b0e;--card:#15151a;--line:#2a2a32;--muted:#9c9ca8;--shadow:0 30px 70px rgba(0,0,0,.5)}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0;min-height:100%}
+body{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--paper);background-image:radial-gradient(70rem 32rem at 50% -12%,rgba(255,90,54,.16),transparent 62%),radial-gradient(40rem 24rem at 100% 110%,rgba(255,90,54,.07),transparent 60%)}
+.card{width:100%;max-width:440px;background:var(--card);border:1px solid var(--line);border-radius:32px;padding:40px 32px 28px;text-align:center;box-shadow:var(--shadow);animation:rise .5s ease both}
+.mark{width:76px;height:76px;border-radius:22px;display:block;margin:0 auto 16px;box-shadow:0 10px 26px rgba(255,90,54,.28)}
+.word{display:block;height:22px;width:auto;margin:0 auto 30px}
+h1{margin:0 0 10px;font-size:26px;line-height:1.2;letter-spacing:-.2px}
+p{margin:0 0 24px;color:var(--muted);font-size:15.5px;line-height:1.6}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:52px;padding:14px 22px;border:0;border-radius:999px;font:inherit;font-weight:700;font-size:16px;text-decoration:none;cursor:pointer;transition:transform .12s ease,background .2s ease,border-color .2s ease}
+.btn:active{transform:scale(.98)}
+.primary{background:var(--coral);color:#fff}
+.primary:hover{background:var(--coral-dark)}
+.ghost{margin-top:12px;background:transparent;color:var(--ink);border:1.5px solid var(--line)}
+.ghost:hover{border-color:var(--muted)}
+.btn svg{width:20px;height:20px;flex:none}
+.state{animation:fade .35s ease both}
+.badge{width:88px;height:88px;margin:0 auto 22px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.badge.ok{background:rgba(27,143,90,.12)}
+.badge.no{background:rgba(255,90,54,.12)}
+.badge svg{width:46px;height:46px}
+.tick{stroke:var(--ok);stroke-width:3.4;fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:40;stroke-dashoffset:40;animation:draw .55s .25s ease forwards}
+.ring{stroke:var(--ok);stroke-width:2.6;fill:none;opacity:.35}
+.cross{stroke:var(--coral);stroke-width:3.4;fill:none;stroke-linecap:round}
+.spin{width:44px;height:44px;margin:6px auto 22px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--coral);animation:turn .8s linear infinite}
+.status{display:flex;align-items:center;justify-content:center;gap:10px;margin:0 0 22px;padding:12px 16px;border-radius:16px;background:rgba(127,127,140,.10);color:var(--ink);font-size:14.5px;font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--coral);animation:pulse 1.1s ease-in-out infinite}
+.status.still .dot{animation:none;background:var(--ok)}
+.fine{margin:22px 0 0;font-size:13px;color:var(--muted)}
+.fine a{color:inherit}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes turn{to{transform:rotate(360deg)}}
+@keyframes pulse{50%{opacity:.35;transform:scale(.8)}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-delay:0s!important}}
+@media (max-width:480px){body{padding:14px}.card{padding:34px 22px 24px;border-radius:28px}}
+</style>
+</head>
+<body>
+<main class="card">
+  <img class="mark" src="__ICON__" alt="">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="__MARK_DARK__">
+    <img class="word" src="__MARK_LIGHT__" alt="Brightforth">
+  </picture>
+
+  <section id="confirm" class="state" hidden>
+    <h1>Activate your account</h1>
+    <p>One tap and you can sign in. We ask you to confirm here so that email scanners cannot use your link up before you do.</p>
+    <form id="form" method="post" action="activate?token=__TOKEN__">
+      <button class="btn primary" type="submit">Activate my account</button>
+    </form>
+  </section>
+
+  <section id="busy" class="state" hidden>
+    <div class="spin" role="status" aria-label="Working"></div>
+    <h1>Activating your account</h1>
+    <p>This only takes a moment.</p>
+  </section>
+
+  <section id="done" class="state" hidden>
+    <div class="badge ok">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><circle class="ring" cx="24" cy="24" r="21"/><path class="tick" d="M14 25.5l7 7L34.5 17"/></svg>
+    </div>
+    <h1>Your account is active</h1>
+    <p>Welcome to Brightforth. We are taking you to the sign in page.</p>
+    <div id="status" class="status" role="status"><span class="dot"></span><span id="statusText">Looking for the Brightforth app</span></div>
+    <button id="openApp" class="btn primary" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M11 18.5h2"/></svg>
+      Open the Brightforth app
+    </button>
+    <a id="openWeb" class="btn ghost" href="__WEB__">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.7 2.9 2.7 16.1 0 19M12 2.5c-2.7 2.9-2.7 16.1 0 19"/></svg>
+      Continue in your browser
+    </a>
+  </section>
+
+  <section id="bad" class="state" hidden>
+    <div class="badge no">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><path class="cross" d="M16 16l16 16M32 16L16 32"/></svg>
+    </div>
+    <h1>This link no longer works</h1>
+    <p id="badText">That link has expired or was already used.</p>
+    <p>Open Brightforth and choose "Didn't get your activation link?" on the sign in page. We will send you a new one.</p>
+    <a id="badWeb" class="btn primary" href="__WEBROOT__">Open Brightforth</a>
+  </section>
+
+  <noscript><p class="fine">Turn on JavaScript to open the app automatically. You can still use the buttons above.</p></noscript>
+</main>
+<script>
+(function () {
+  var B = __BOOT__;
+  var APP = 'brightforth://login?activated=1';
+  var PACKAGE = 'com.brightforth.brightforth_frontend';
+  var WEB = B.web.replace(/\/+$/, '') + '/?activated=1';
+  var ua = navigator.userAgent || '';
+  var android = /Android/i.test(ua);
+  var ios = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var left = false, timer = null;
+
+  function $(id) { return document.getElementById(id); }
+  function show(name) {
+    ['confirm', 'busy', 'done', 'bad'].forEach(function (n) { $(n).hidden = n !== name; });
+  }
+  function say(text, calm) {
+    $('statusText').textContent = text;
+    $('status').className = calm ? 'status still' : 'status';
+  }
+
+  // The page is considered handed over when the browser loses focus or hides the tab:
+  // that is what happens when an app opens, or when the browser asks whether to open one.
+  function mark() { left = true; }
+  window.addEventListener('blur', mark);
+  window.addEventListener('pagehide', mark);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) mark(); });
+
+  // Apps come first. Android and iOS phones, then the desktop apps, all by the brightforth link.
+  function tryApp() {
+    if (android) {
+      location.href = 'intent://login?activated=1#Intent;scheme=brightforth;package=' + PACKAGE +
+        ';S.browser_fallback_url=' + encodeURIComponent(WEB) + ';end';
+    } else if (ios) {
+      location.href = APP;
+    } else {
+      var frame = document.createElement('iframe');
+      frame.style.display = 'none';
+      frame.src = APP;
+      document.body.appendChild(frame);
+    }
+  }
+
+  // If no app took over, whatever browser this is carries on to the web app.
+  function toBrowser() { location.replace(WEB); }
+
+  function launch() {
+    clearTimeout(timer);
+    left = false;
+    say('Opening the Brightforth app', false);
+    tryApp();
+    timer = setTimeout(function () {
+      if (left) {
+        say('Brightforth is open. You can close this tab.', true);
+      } else {
+        say('The app is not on this device. Opening Brightforth in your browser', false);
+        timer = setTimeout(toBrowser, 700);
+      }
+    }, 2600);
+  }
+
+  function failure(text) {
+    $('badText').textContent = text || 'That link has expired or was already used.';
+    show('bad');
+  }
+
+  function activate() {
+    show('busy');
+    fetch('activate?token=' + encodeURIComponent(B.token) + '&format=json', {
+      method: 'POST', headers: { Accept: 'application/json' }, credentials: 'same-origin'
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, body: j }; });
+    }).then(function (x) {
+      if (x.ok) { show('done'); launch(); } else { failure(x.body.message); }
+    }).catch(function () {
+      failure('We could not reach the server. Check your connection and open the link again.');
+    });
+  }
+
+  $('openApp').addEventListener('click', function () {
+    clearTimeout(timer);
+    left = false;
+    say('Opening the Brightforth app', false);
+    tryApp();
+  });
+  $('form').addEventListener('submit', function (e) {
+    if (!window.fetch) return;
+    e.preventDefault();
+    activate();
+  });
+
+  if (B.state === 'done') { show('done'); launch(); }
+  else if (B.state === 'bad') { failure(B.message); }
+  else { show('confirm'); }
+})();
+</script>
+</body>
+</html>

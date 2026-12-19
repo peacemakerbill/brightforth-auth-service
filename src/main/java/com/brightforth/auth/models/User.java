@@ -16,6 +16,8 @@ public class User {
     @Indexed(unique = true, sparse = true) public String username;
     /** When the person last picked a new username themselves. */
     public java.util.Date usernameChangedAt;
+    /** Parts of the public profile the person has switched off: email, phone or location. Empty means everything shows. */
+    public java.util.List<String> hidden;
     /** ISO 3166 alpha-2, for example KE */
     public String country;
     public String address1;

@@ -52,17 +52,18 @@ public class People {
         String country = clean(me == null ? null : me.country);
         String region = clean(me == null ? null : me.region);
         String city = clean(me == null ? null : me.city);
+        Criteria shown = Criteria.where("hidden").ne("location");
         if (country != null) {
             if (city != null) {
                 labels.add("In your city");
-                matches.add(new Criteria().andOperator(Criteria.where("country").is(country), same("city", city)));
+                matches.add(new Criteria().andOperator(Criteria.where("country").is(country), same("city", city), shown));
             }
             if (region != null) {
                 labels.add("In your region");
-                matches.add(new Criteria().andOperator(Criteria.where("country").is(country), same("region", region)));
+                matches.add(new Criteria().andOperator(Criteria.where("country").is(country), same("region", region), shown));
             }
             labels.add("In your country");
-            matches.add(Criteria.where("country").is(country));
+            matches.add(new Criteria().andOperator(Criteria.where("country").is(country), shown));
         }
 
         List<Map<String, Object>> out = new ArrayList<>();

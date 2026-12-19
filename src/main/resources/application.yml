@@ -25,6 +25,7 @@ internal:
 
 app:
   allowed-origins: ${ALLOWED_ORIGINS:http://localhost:*,http://127.0.0.1:*}
+  web-url: ${APP_WEB_URL:http://localhost:2000}
 
 kyc:
   hash-pepper: ${KYC_HASH_PEPPER}

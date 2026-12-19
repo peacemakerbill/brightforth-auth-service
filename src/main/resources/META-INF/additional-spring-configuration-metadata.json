@@ -74,6 +74,12 @@
       "defaultValue": "http://localhost:*,http://127.0.0.1:*"
     },
     {
+      "name": "app.web-url",
+      "type": "java.lang.String",
+      "description": "Where the web app runs. The activation page sends people here when the Brightforth app is not on their device. Env: APP_WEB_URL.",
+      "defaultValue": "http://localhost:2000"
+    },
+    {
       "name": "console.enabled",
       "type": "java.lang.Boolean",
       "description": "Whether the browser console is served at /console. Turn off in production. Env: CONSOLE_ENABLED.",

@@ -36,12 +36,14 @@ public class Activation {
     public record Resend(String email) {}
 
     private static final String COLLECTION = "activation_links";
+    private static final java.util.regex.Pattern TOKEN = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{20,100}");
     private static final SecureRandom RANDOM = new SecureRandom();
     private final MongoTemplate mongo;
     private final Settings settings;
     private final Mailer mailer;
     private final boolean logCodes;
     private final String publicUrl;
+    private final String webUrl;
     private final LoginThrottle throttle;
 
     public Activation(MongoTemplate mongo, Settings settings,
@@ -49,12 +51,14 @@ public class Activation {
                       @Value("${mail.username:}") String mailUser, @Value("${mail.password:}") String mailPassword,
                       @Value("${mail.from:no-reply@brightforth.local}") String mailFrom,
                       @Value("${mail.log-codes:false}") boolean logCodes,
-                      @Value("${AUTH_PUBLIC_URL:http://localhost:9101}") String publicUrl) {
+                      @Value("${AUTH_PUBLIC_URL:http://localhost:9101}") String publicUrl,
+                      @Value("${app.web-url:http://localhost:2000}") String webUrl) {
         this.mongo = mongo;
         this.settings = settings;
         this.mailer = new Mailer(mailHost, mailPort, mailUser, mailPassword, mailFrom, logCodes);
         this.logCodes = logCodes;
         this.publicUrl = publicUrl.replaceAll("/+$", "");
+        this.webUrl = webUrl.replaceAll("/+$", "");
         this.throttle = new LoginThrottle(new MongoThrottleStore(mongo), java.time.Clock.systemUTC());
         mongo.getCollection(COLLECTION).createIndex(new Document("expiresAt", 1),
                 new IndexOptions().expireAfter(0L, TimeUnit.SECONDS));
@@ -106,25 +110,35 @@ public class Activation {
 
     @GetMapping("/activate")
     public ResponseEntity<String> show(@RequestParam String token) {
-        if (!token.matches("[A-Za-z0-9_-]{20,100}")) return page("That link is not valid.");
-        return page("<p>One more tap and your account is ready.</p><form method='post' action='activate?token=" + token
-                + "'><button style='font:inherit;padding:12px 28px;border:0;border-radius:10px;background:#FF5A36;color:#fff'>Activate my account</button></form>");
+        if (!TOKEN.matcher(token).matches()) return page("bad", "", "That link is not valid.");
+        return page("confirm", token, "");
     }
 
+    /** The page confirms with format=json and stays where it is. A plain form post still works and gets a page back. */
     @PostMapping("/activate")
-    public ResponseEntity<String> activate(@RequestParam String token) {
+    public ResponseEntity<?> activate(@RequestParam String token, @RequestParam(required = false) String format) {
+        String problem = redeem(token);
+        if ("json".equals(format)) {
+            return (problem == null ? ResponseEntity.ok() : ResponseEntity.badRequest()).header("Cache-Control", "no-store")
+                    .body(Map.of("message", problem == null ? "Your account is active" : problem));
+        }
+        return problem == null ? page("done", "", "") : page("bad", "", problem);
+    }
+
+    /** Null when the link worked, otherwise what to tell the person. */
+    private String redeem(String token) {
+        if (!TOKEN.matcher(token).matches()) return "That link is not valid.";
         Document d = mongo.findAndRemove(Query.query(Criteria.where("_id").is(SecondStep.hash(token)).and("expiresAt").gt(new Date())), Document.class, COLLECTION);
         if (d == null || mongo.updateFirst(Query.query(Criteria.where("_id").is(d.getString("userId")).and("email").is(d.getString("email"))),
                 Update.update("emailVerified", true), User.class).getMatchedCount() != 1) {
-            return page("That link has expired or was already used. Ask for a new one from the sign-in screen.");
+            return "That link has expired or was already used.";
         }
         mongo.remove(Query.query(Criteria.where("userId").is(d.getString("userId"))), COLLECTION);
-        return page("Your account is activated. You can go back to Brightforth.");
+        return null;
     }
 
-    private static ResponseEntity<String> page(String message) {
+    private ResponseEntity<String> page(String state, String token, String message) {
         return ResponseEntity.ok().header("Cache-Control", "no-store").header("Referrer-Policy", "same-origin").contentType(MediaType.TEXT_HTML)
-                .body("<!doctype html><meta name='viewport' content='width=device-width'><title>Brightforth</title>"
-                        + "<div style='font-family:system-ui;max-width:420px;margin:15vh auto;text-align:center;line-height:1.5'><h2>Brightforth</h2>" + message + "</div>");
+                .body(ActivationPage.render(state, token, webUrl, message));
     }
 }
