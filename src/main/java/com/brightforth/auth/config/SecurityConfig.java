@@ -58,7 +58,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/console", "/console/", "/console/*").permitAll()
                 .requestMatchers("/health", "/error", "/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/activate", "/api/v1/auth/activation/resend", "/api/v1/auth/login/prompt", "/api/v1/auth/refresh", "/api/v1/auth/logout", "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/kyc-files/**").permitAll()
-                .requestMatchers("/api/v1/auth/social/**", "/api/v1/auth/passkey/**").permitAll()
+                .requestMatchers("/api/v1/auth/social/**", "/api/v1/auth/passkey/**", "/api/v1/places/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**").permitAll()
                 .requestMatchers("/internal/**").hasRole("INTERNAL")
                 .requestMatchers("/api/v1/admin/kyc/**", "/api/v1/admin/sponsors/**").hasAnyRole("COMPLIANCE", "ADMIN")

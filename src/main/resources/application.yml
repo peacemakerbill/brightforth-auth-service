@@ -78,6 +78,10 @@ social:
     key-id: ${SOCIAL_APPLE_KEY_ID:}
     private-key: ${SOCIAL_APPLE_PRIVATE_KEY:}
 
+places:
+  google-key: ${GOOGLE_MAPS_API_KEY:}
+  osm-url: ${PLACES_OSM_URL:https://photon.komoot.io}
+
 passkey:
   rp-id: ${PASSKEY_RP_ID:localhost}
 

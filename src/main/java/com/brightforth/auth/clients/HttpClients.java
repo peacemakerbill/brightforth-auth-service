@@ -26,6 +26,11 @@ public final class HttpClients {
         return create(type, builder(baseUrl, readTimeout));
     }
 
+    /** For public services outside Brightforth, such as place search. It carries no Brightforth credentials. */
+    public static RestClient outside(String baseUrl, Duration readTimeout) {
+        return builder(baseUrl, readTimeout).defaultHeader("User-Agent", "Brightforth").build();
+    }
+
     private static RestClient.Builder builder(String baseUrl, Duration readTimeout) {
         HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(CONNECT_TIMEOUT).build();
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(http);
