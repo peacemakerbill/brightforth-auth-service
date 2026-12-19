@@ -41,11 +41,20 @@ public class SecurityConfig {
                               @Value("${jwt.public-key}") String publicKey,
                               @Value("${internal.api-key}") String internalKey,
                               @Value("${app.allowed-origins}") List<String> origins,
+                              @Value("${social.public-url:http://localhost:9101}") String publicUrl,
                               org.springframework.data.mongodb.core.MongoTemplate mongo) throws Exception {
         if (internalKey.length() < 32) throw new IllegalStateException("INTERNAL_API_KEY must be at least 32 characters");
         PublicKey key = JwtKeys.publicKey(publicKey);
         CorsConfiguration cors = new CorsConfiguration();
-        cors.setAllowedOriginPatterns(origins);
+        // The service's own address is always allowed, so its pages can post to it from behind a proxy or a tunnel.
+        List<String> allowed = new java.util.ArrayList<>(origins);
+        try {
+            java.net.URI self = java.net.URI.create(publicUrl);
+            if (self.getScheme() != null && self.getAuthority() != null) allowed.add(self.getScheme() + "://" + self.getAuthority());
+        } catch (IllegalArgumentException e) {
+            // A badly typed public address is reported where it is used. CORS keeps the listed origins.
+        }
+        cors.setAllowedOriginPatterns(allowed);
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key", "X-Confirm-Token"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

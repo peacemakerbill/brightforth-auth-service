@@ -123,7 +123,7 @@ public class Activation {
     }
 
     private static ResponseEntity<String> page(String message) {
-        return ResponseEntity.ok().header("Cache-Control", "no-store").header("Referrer-Policy", "no-referrer").contentType(MediaType.TEXT_HTML)
+        return ResponseEntity.ok().header("Cache-Control", "no-store").header("Referrer-Policy", "same-origin").contentType(MediaType.TEXT_HTML)
                 .body("<!doctype html><meta name='viewport' content='width=device-width'><title>Brightforth</title>"
                         + "<div style='font-family:system-ui;max-width:420px;margin:15vh auto;text-align:center;line-height:1.5'><h2>Brightforth</h2>" + message + "</div>");
     }
