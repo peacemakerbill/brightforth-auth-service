@@ -171,8 +171,9 @@ public class SocialLoginController {
         }
         AuthController.requireActive(u);
         // Social sign-in asks for no code, except from staff: the authenticator app code if they use it, otherwise a code sent by email.
+        // Someone with an authenticator app who has no device at hand can ask for a code by email instead (details.method is otp).
         if (SecondStep.staff(u.role) && secondStep.required(u)) {
-            secondStep.check(u, req.details() == null ? null : req.details().get("code"), "totp");
+            secondStep.check(u, req.details() == null ? null : req.details().get("code"), SecondStep.chosen(req.details()));
         }
         if (mongo.remove(Query.query(Criteria.where("_id").is(flow.get("_id"))), COLLECTION).getDeletedCount() != 1) throw bad("Start the sign-in again");
         secondStep.signedIn(u, http.getHeader("User-Agent"), http.getRemoteAddr());

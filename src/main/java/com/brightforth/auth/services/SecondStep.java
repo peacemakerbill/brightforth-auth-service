@@ -74,6 +74,11 @@ public class SecondStep {
         }
     }
 
+    /** The way the person chose to finish a social sign-in: "otp" asks for a code by email, anything else the authenticator app. */
+    public static String chosen(Map<String, String> details) {
+        return details != null && "otp".equals(details.get("method")) ? "otp" : "totp";
+    }
+
     public StepRequired need(User u, String method, String message, Map<String, Object> extra) {
         List<String> methods = new ArrayList<>();
         if (u.totpEnabled) methods.add("totp");
