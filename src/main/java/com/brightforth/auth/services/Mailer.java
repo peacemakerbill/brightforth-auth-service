@@ -133,13 +133,25 @@ public final class Mailer {
         helper.setFrom(from.contains("<") ? new InternetAddress(from) : new InternetAddress(from, "Brightforth", "UTF-8"));
         helper.setTo(to);
         helper.setSubject(subject);
-        String hosted = EnvFile.get("EMAIL_LOGO_URL");
-        boolean linked = hosted != null && !hosted.isBlank();
-        helper.setText(mail.text(), linked ? mail.html().replace("cid:brightforth-logo", hosted.strip()) : mail.html());
-        if (!linked && LOGO != null) {
+        String link = logoLink();
+        helper.setText(mail.text(), link != null ? mail.html().replace("cid:brightforth-logo", link) : mail.html());
+        if (link == null && LOGO != null) {
             helper.addInline("brightforth-logo", new ByteArrayResource(LOGO), "image/png");
         }
         return message;
+    }
+
+    /**
+     * Where the logo is linked from, or null when it travels inside the email. EMAIL_LOGO_URL is used as written when it is set,
+     * and the word embed turns linking off. Otherwise the logo is linked from this service when AUTH_PUBLIC_URL is an address
+     * a mail reader can reach, which keeps Gmail from showing an attachment chip.
+     */
+    private static String logoLink() {
+        String set = EnvFile.get("EMAIL_LOGO_URL");
+        if (set != null && !set.isBlank()) return set.strip().equalsIgnoreCase("embed") ? null : set.strip();
+        if (LOGO == null) return null;
+        String base = EmailPictureLinks.base(EnvFile.get("AUTH_PUBLIC_URL"));
+        return base == null ? null : EmailPictureLinks.url(base, "brightforth-logo.png", LOGO);
     }
 
     public void passwordReset(String email, String code) {
