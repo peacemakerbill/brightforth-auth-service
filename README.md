@@ -27,7 +27,7 @@ Java 21, Spring Boot 4.2, MongoDB. Runs on port `9101`.
 
 <img src="docs/assets/flow.svg" width="100%" alt="How the Auth Service works">
 
-- Sign in with email or username, Google, Facebook, GitHub, Apple or a passkey
+- Sign in with email or username, Google, Facebook, GitHub, X or a passkey
 - Second factor by one-time code, authenticator app or a number-matching prompt on another device
 - Password reset by email or SMS, email change, session and security activity
 - KYC document review and sponsor applications
@@ -220,11 +220,8 @@ Settings are read from environment variables, or from `.env` in the project root
 | `SMS_USERNAME` | no | `sandbox` | Africa's Talking username |
 | `SMS_SENDER_ID` | no |  | Approved sender ID |
 | `AUTH_PUBLIC_URL` | production | `http://localhost:9101` | Public address of this service, used in OAuth callbacks |
-| `SOCIAL_<PROVIDER>_CLIENT_ID` | no |  | For `GOOGLE`, `FACEBOOK`, `GITHUB`, `APPLE`. A provider appears once configured |
-| `SOCIAL_<PROVIDER>_CLIENT_SECRET` | no |  | For `GOOGLE`, `FACEBOOK`, `GITHUB` |
-| `SOCIAL_APPLE_TEAM_ID` | no |  | Apple developer team ID |
-| `SOCIAL_APPLE_KEY_ID` | no |  | Apple key ID |
-| `SOCIAL_APPLE_PRIVATE_KEY` | no |  | Contents of the `.p8` file, on one line |
+| `SOCIAL_<PROVIDER>_CLIENT_ID` | no |  | For `GOOGLE`, `FACEBOOK`, `GITHUB`, `X`. A provider appears once configured |
+| `SOCIAL_<PROVIDER>_CLIENT_SECRET` | no |  | For `GOOGLE`, `FACEBOOK`, `GITHUB`, `X` |
 | `SOCIAL_TEST_BASE` | no |  | Base address of a stand-in provider, used by the tests. Leave empty |
 | `APP_WEB_URL` | no | `http://localhost:2000` | Where the web app runs. Activation and reset links in emails point here |
 | `GOOGLE_MAPS_API_KEY` | no |  | Address suggestions from Google Places. Without it the service uses OpenStreetMap |
@@ -238,7 +235,7 @@ Settings are read from environment variables, or from `.env` in the project root
 Each provider needs an app registered with it. Register this callback address, with `localhost:9101` replaced by your `AUTH_PUBLIC_URL` once the service is public:
 
 ```
-http://localhost:9101/api/v1/auth/social/<google|facebook|github|apple>/callback
+http://localhost:9101/api/v1/auth/social/<google|facebook|github|x>/callback
 ```
 
 | Provider | Where | What to do |
@@ -246,7 +243,7 @@ http://localhost:9101/api/v1/auth/social/<google|facebook|github|apple>/callback
 | Google | Google Cloud console, APIs and Services, Credentials | Create an OAuth client ID of type Web application. Add the callback under Authorized redirect URIs. While the consent screen is in testing, add your own address as a test user |
 | Facebook | developers.facebook.com | Create an app, add Facebook Login, and put the callback under Valid OAuth Redirect URIs. The app ID and secret are under Settings, Basic. In development mode only people with a role on the app can sign in |
 | GitHub | Settings, Developer settings, OAuth Apps | Register a new OAuth App with the callback as its Authorization callback URL, then generate a client secret |
-| Apple | developer.apple.com | Needs a Services ID, a key and a public https return URL. Apple does not accept `localhost` |
+| X | developer.x.com, Developer Console | Create an app and turn on OAuth 2.0 as a Web App, which gives you a client ID and a client secret. Add the callback as a Callback URI. Turn on Request email from users, which needs a privacy policy and terms of service address. Without the email X shares nothing we can make an account from, so the sign in is refused |
 
 Put the client ID and secret in `.env` (`SOCIAL_GOOGLE_CLIENT_ID`, `SOCIAL_GOOGLE_CLIENT_SECRET` and so on), restart the service, and the button appears on the sign-in screen. Sign in to the auth console as an admin and open Social sign-in to see which providers are ready and the exact callback address for each. Signing in again with the same provider finds the same account. A provider sign-in that fails, or is cancelled, returns to the app with the reason.
 
@@ -295,7 +292,7 @@ There are two ways to try this service without the app.
 
 The console is a small web page that talks to the service the way the app does. `./dev.sh start` serves it on its own at **http://localhost:9201**, and the service serves the same files at **http://localhost:9101/console** unless `CONSOLE_ENABLED=false`. It is for development only. Do not publish it.
 
-**Signing in and signing up.** Every step is its own page with its own address, the same steps as the app: sign in (`#/signin`), create account in two steps (`#/signup`, then `#/signup/details`), check your email (`#/sent`), forgot password (`#/forgot`), set a new password with the 6 digit code (`#/reset`), resend the activation link (`#/resend`) and the second step for accounts that use an authenticator app, an OTP or a prompt (`#/verify`). The sign in page also offers a passkey. Google, GitHub, Facebook and Apple appear under sign in and under create account with their own logos, which follow the light or dark look. A provider works when its client ID and secret are in the auth service `.env` and the administrator has switched it on. Until then pressing it explains what is missing. Signing in with a provider for the first time creates the account, so it is also the way to sign up. If the auth service on port 9101 is not running, the page says so.
+**Signing in and signing up.** Every step is its own page with its own address, the same steps as the app: sign in (`#/signin`), create account in two steps (`#/signup`, then `#/signup/details`), check your email (`#/sent`), forgot password (`#/forgot`), set a new password with the 6 digit code (`#/reset`), resend the activation link (`#/resend`) and the second step for accounts that use an authenticator app, an OTP or a prompt (`#/verify`). The sign in page also offers a passkey. Google, GitHub, Facebook and X appear under sign in and under create account with their own logos, which follow the light or dark look. A provider works when its client ID and secret are in the auth service `.env` and the administrator has switched it on. Until then pressing it explains what is missing. Signing in with a provider for the first time creates the account, so it is also the way to sign up. If the auth service on port 9101 is not running, the page says so.
 
 **Appearance.** The palette button in the top bar opens the same choices as the app: light, dark or the device setting, four styles (Gallery, Ledger, Stream and Network, each with a light and a dark version), eight fonts and four text sizes. The change applies at once and is remembered by the browser for that console's address, so each console on its own port keeps its own choice. Fonts are loaded from Google Fonts when chosen; without a connection a system font is used.
 

@@ -73,11 +73,9 @@ social:
   github:
     client-id: ${SOCIAL_GITHUB_CLIENT_ID:}
     client-secret: ${SOCIAL_GITHUB_CLIENT_SECRET:}
-  apple:
-    client-id: ${SOCIAL_APPLE_CLIENT_ID:}
-    team-id: ${SOCIAL_APPLE_TEAM_ID:}
-    key-id: ${SOCIAL_APPLE_KEY_ID:}
-    private-key: ${SOCIAL_APPLE_PRIVATE_KEY:}
+  x:
+    client-id: ${SOCIAL_X_CLIENT_ID:}
+    client-secret: ${SOCIAL_X_CLIENT_SECRET:}
 
 places:
   google-key: ${GOOGLE_MAPS_API_KEY:}

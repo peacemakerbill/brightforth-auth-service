@@ -34,7 +34,7 @@ public class User {
     /** ACTIVE (or null), DEACTIVATED, SUSPENDED, BANNED, ARCHIVED */
     public String status;
     public String statusReason;
-    /** "provider:id" for each linked Google, Facebook, GitHub or Apple account */
+    /** "provider:id" for each linked Google, Facebook, GitHub or X account */
     public java.util.List<String> socialIds;
     /** Set when the person has asked for their account to be deleted. */
     public java.util.Date deleteAt;

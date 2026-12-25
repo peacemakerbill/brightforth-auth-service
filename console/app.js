@@ -103,7 +103,7 @@ boot('auth', [
     return rows.map(s => {
       const state = !(s.clientIdSet && s.secretSet) ? 'Needs keys' : s.enabled ? 'Ready' : 'Switched off in Settings';
       const key = 'SOCIAL_' + s.provider.toUpperCase() + '_';
-      const secret = s.provider === 'apple' ? key + 'PRIVATE_KEY' : key + 'CLIENT_SECRET';
+      const secret = key + 'CLIENT_SECRET';
       return h('div', {class: 'card'}, h('h3', {}, (SOCIAL_NAMES[s.provider] || s.provider) + '  '), h('span', {class: 'pill'}, state),
         h('p', {class: 'muted'}, 'Register this callback address with the provider:'), h('p', {class: 'text'}, s.callbackUrl),
         h('p', {class: 'muted'}, `${key}CLIENT_ID is ${s.clientIdSet ? 'set' : 'missing'}. ${secret} is ${s.secretSet ? 'set' : 'missing'}.`));

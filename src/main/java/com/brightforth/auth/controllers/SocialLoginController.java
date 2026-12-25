@@ -36,7 +36,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.HtmlUtils;
 
 /**
- * Sign up and sign in with Google, Facebook, GitHub or Apple.
+ * Sign up and sign in with Google, Facebook, GitHub or X.
  * The app invents a secret verifier and sends only its hash to /start. After the provider is done, the app
  * gets a ticket (web, by redirect) or the person gets a code to type (mobile and desktop). /finish needs both.
  */
@@ -81,11 +81,13 @@ public class SocialLoginController {
         if (!challenge.matches("[a-f0-9]{64}")) throw bad("Invalid challenge");
         if (returnTo != null && !allowedReturn(returnTo)) throw bad("That return address is not allowed");
         String state = random();
+        String verifier = providers.usesPkce(provider) ? SocialProviders.newVerifier() : null;
         Document d = new Document("_id", state).append("provider", provider).append("challenge", challenge)
                 .append("expiresAt", Date.from(Instant.now().plusSeconds(600)));
+        if (verifier != null) d.append("pkce", verifier);
         if (returnTo != null) d.append("returnTo", returnTo);
         mongo.insert(d, COLLECTION);
-        return ResponseEntity.status(302).location(URI.create(providers.authorizeUrl(provider, state))).build();
+        return ResponseEntity.status(302).location(URI.create(providers.authorizeUrl(provider, state, verifier))).build();
     }
 
     private boolean allowedReturn(String url) {
@@ -98,7 +100,7 @@ public class SocialLoginController {
         }
     }
 
-    @RequestMapping(value = "/{provider}/callback", method = {RequestMethod.GET, RequestMethod.POST}, produces = MediaType.TEXT_HTML_VALUE)
+    @GetMapping(value = "/{provider}/callback", produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> callback(@PathVariable String provider, @RequestParam(required = false) String code,
                                            @RequestParam(required = false) String state) {
         Document flow = state == null ? null : mongo.findOne(Query.query(Criteria.where("_id").is(state)
@@ -107,7 +109,7 @@ public class SocialLoginController {
         if (code == null) return failed(flow, "That sign-in was cancelled. Nothing was changed.");
         SocialProviders.Profile p;
         try {
-            p = providers.fetch(provider, code);
+            p = providers.fetch(provider, code, flow.getString("pkce"));
         } catch (ResponseStatusException e) {
             return failed(flow, String.valueOf(e.getReason()));
         }
