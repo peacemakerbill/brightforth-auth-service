@@ -11,7 +11,7 @@ final class ActivationPage {
     private static final String TEMPLATE = new String(bytes("/activation/page.html"), StandardCharsets.UTF_8);
     private static final String ICON = image("/activation/icon.png");
     private static final String MARK_LIGHT = image("/activation/wordmark-light.png");
-    private static final String MARK_DARK = image("/activation/wordmark-dark.png");
+    private static final String MARK_DARK = image("/email-assets/brightforth-logo.png");
 
     private ActivationPage() {}
 

@@ -9,7 +9,7 @@ import java.nio.charset.StandardCharsets;
 final class OpenPage {
     private static final String TEMPLATE = new String(bytes("/open/page.html"), StandardCharsets.UTF_8);
     private static final String ICON = ActivationPage.image("/activation/icon.png");
-    private static final String MARK_DARK = ActivationPage.image("/activation/wordmark-dark.png");
+    private static final String MARK_DARK = ActivationPage.image("/email-assets/brightforth-logo.png");
 
     private OpenPage() {}
 
