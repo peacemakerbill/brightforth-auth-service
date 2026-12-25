@@ -8,13 +8,6 @@ const details = (u = {}) => [
   {name: 'city', label: 'City or town', value: u.city}, {name: 'region', label: 'County, state or province', value: u.region},
   {name: 'postalCode', label: 'Postal code (optional)', value: u.postalCode}];
 const MUST = new Set(['firstName', 'lastName', 'dateOfBirth', 'phone', 'country', 'address1', 'city']);
-window.signedOutExtras = start => [form('Create an account', [...details().map(f => MUST.has(f.name) ? {...f, required: true, label: f.label.replace(' (optional)', '')} : f),
-  {name: 'email', label: 'Email', type: 'email', required: true}, {name: 'password', label: 'Password (10+ characters)', type: 'password', required: true}], 'Register', async v => {
-    const r = await api('auth', 'POST', '/api/v1/auth/register', Object.fromEntries(Object.entries(v).filter(([, x]) => x !== '')));
-    adopt(r);
-    if (r.user?.activationRequired) toast('Check your email for the activation link');
-    start();
-  })];
 boot('auth', [
   {title: 'Profile', sub: 'Who you are on Brightforth.', render: async () => {
     const u = store.user = await api('auth', 'GET', '/api/v1/auth/me');
