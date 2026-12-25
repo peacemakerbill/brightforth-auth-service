@@ -85,7 +85,7 @@ boot('auth', [
     h('p', {}, store.user.deleteAt ? 'Deletion is scheduled for ' + store.user.deleteAt : 'Financial and verified identity records are kept for as long as the law requires.'),
     h('div', {class: 'row'}, btn('Download my data', async () => {
       const all = {};
-      for (const s of Object.keys(PORTS)) all[s] = await api(s, 'GET', '/api/v1/privacy/export');
+      for (const s of ['auth', 'social', 'messenger', 'funding', 'wallet', 'ai']) all[s] = await api(s, 'GET', '/api/v1/privacy/export');
       const a = h('a', {href: URL.createObjectURL(new Blob([JSON.stringify(all, null, 2)], {type: 'application/json'})), download: 'brightforth-my-data.json'}); a.click();
     }), store.user.deleteAt
       ? btn('Keep my account', async () => { await api('auth', 'DELETE', '/api/v1/privacy/deletion'); store.user.deleteAt = null; refresh(); })
