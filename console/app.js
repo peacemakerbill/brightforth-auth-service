@@ -28,16 +28,7 @@ const details = (u = {}) => [
   {name: 'postalCode', label: 'Postal code (optional)', value: u.postalCode}];
 const MUST = new Set(['firstName', 'lastName', 'dateOfBirth', 'phone', 'country', 'address1', 'city']);
 boot('auth', [
-  {title: 'Profile', sub: 'Who you are on Brightforth.', render: async () => {
-    const u = store.user = await api('auth', 'GET', '/api/v1/auth/me');
-    return h('div', {},
-      h('div', {class: 'balance'}, h('b', {}, u.name), u.username ? '@' + u.username : ''),
-      h('div', {class: 'card'}, h('h3', {}, 'Details'), [['Email', u.email], ['Phone', u.phone], ['Country', u.country], ['Address', [u.address1, u.address2].filter(Boolean).join(', ')],
-        ['City', u.city], ['Region', u.region], ['Postal code', u.postalCode], ['Date of birth', u.dateOfBirth], ['Identity', u.kycStatus], ['Sponsor', u.sponsorStatus], ['User ID', u.id]]
-        .map(([k, x]) => h('p', {}, h('span', {class: 'muted'}, k + ': '), x || 'Not added yet'))));
-  }},
-  {title: 'Edit details', sub: 'Name and date of birth lock once KYC is submitted.', render: () =>
-    form('My details', details(store.user), 'Save changes', async v => { await confirmed(async h => { store.user = await api('auth', 'PUT', '/api/v1/auth/me', v, h); }); toast('Saved'); })},
+  {title: 'Profile', sub: 'Who you are on Brightforth.', render: profilePage},
   {title: 'Verify identity', sub: 'Submit a document for admin review.', render: () =>
     form('KYC', [{name: 'idType', label: 'Document', options: ['NATIONAL_ID', 'PASSPORT', 'DRIVING_LICENCE']}, {name: 'idNumber', label: 'Document number'},
       {name: 'country', label: 'Country code', value: store.user.country || 'KE'}, {name: 'document', label: 'Document (JPG, PNG or PDF)', type: 'file'}, {name: 'selfie', label: 'Selfie', type: 'file'}],
