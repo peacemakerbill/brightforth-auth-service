@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Brightforth Auth",
-    "description": "brightforth-auth-service. Set email and password in the collection variables, run Login, then call anything. Admin requests need an admin login. Keep internalApiKey in your local copy only.",
+    "description": "brightforth-auth-service on port 9101. Accounts, sign-in (password, passkey and social), sessions, security, KYC, sponsors, directory, pictures, admin and internal calls of brightforth-auth-service. Set email and password in the collection variables, run Login first, then call anything. Admin requests need an account with the role shown in each request's description. The internal API key belongs in your local copy only. Requests added from the code say who may call them and, where the answer is a typed object, carry an example of its shape.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -73,6 +73,66 @@
     },
     {
       "key": "mpesaCallbackSecret",
+      "value": ""
+    },
+    {
+      "key": "sessionId",
+      "value": ""
+    },
+    {
+      "key": "what",
+      "value": ""
+    },
+    {
+      "key": "promptId",
+      "value": ""
+    },
+    {
+      "key": "id",
+      "value": ""
+    },
+    {
+      "key": "passkeyId",
+      "value": ""
+    },
+    {
+      "key": "viewerId",
+      "value": ""
+    },
+    {
+      "key": "followId",
+      "value": ""
+    },
+    {
+      "key": "kind",
+      "value": ""
+    },
+    {
+      "key": "kycfileId",
+      "value": ""
+    },
+    {
+      "key": "peopleId",
+      "value": ""
+    },
+    {
+      "key": "verifier",
+      "value": ""
+    },
+    {
+      "key": "ticket",
+      "value": ""
+    },
+    {
+      "key": "provider",
+      "value": ""
+    },
+    {
+      "key": "challenge",
+      "value": ""
+    },
+    {
+      "key": "key",
       "value": ""
     }
   ],
@@ -294,6 +354,1930 @@
           "type": "noauth"
         }
       }
+    },
+    {
+      "name": "Security",
+      "item": [
+        {
+          "name": "Preferences",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/security",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"otpChannel\": \"string\",\n  \"loginCode\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Disable",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/security/2fa/disable",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Enable",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/security/2fa/enable",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Setup",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/security/2fa/setup",
+            "description": ""
+          }
+        },
+        {
+          "name": "Activity",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/security/activity",
+            "description": ""
+          }
+        },
+        {
+          "name": "Confirm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/security/confirm",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"ChangeMe-1234\",\n  \"code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Email confirm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/security/email/confirm",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newEmail\": \"string\",\n  \"code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Email start",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/security/email/start",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"newEmail\": \"string\",\n  \"code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Sessions",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/security/sessions",
+            "description": ""
+          }
+        },
+        {
+          "name": "Revoke",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/security/sessions/{{sessionId}}",
+            "description": ""
+          }
+        },
+        {
+          "name": "Confirm",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/security/verify/{{what}}/confirm",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"123456\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Send",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/security/verify/{{what}}/send",
+            "description": ""
+          }
+        },
+        {
+          "name": "Pending prompts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/security/prompts",
+            "description": ""
+          }
+        },
+        {
+          "name": "Answer prompt",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/security/prompts/{{promptId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"number\": 1,\n  \"deny\": false\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "List",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/security/passkeys",
+            "description": ""
+          }
+        },
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/security/passkeys",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{id}}\",\n  \"publicKey\": \"string\",\n  \"clientDataJSON\": \"string\",\n  \"name\": \"Jane Wanjiru\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Register options",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/security/passkeys/options",
+            "description": ""
+          }
+        },
+        {
+          "name": "Remove",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/security/passkeys/{{passkeyId}}",
+            "description": ""
+          }
+        },
+        {
+          "name": "Register",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/security/push",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"token\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Activate",
+      "item": [
+        {
+          "name": "Show",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/activate?token=token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "activate"
+              ],
+              "query": [
+                {
+                  "key": "token",
+                  "value": "token",
+                  "disabled": false
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "No sign-in needed."
+          }
+        },
+        {
+          "name": "Activate",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/activate?token=token",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "activate"
+              ],
+              "query": [
+                {
+                  "key": "token",
+                  "value": "token",
+                  "disabled": false
+                },
+                {
+                  "key": "format",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "The page confirms with format=json and stays where it is. No sign-in needed."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Activation",
+      "item": [
+        {
+          "name": "Resend",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/activation/resend",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "No sign-in needed."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin social",
+      "item": [
+        {
+          "name": "Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/social",
+            "description": "Needs the role: ADMIN."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Login",
+      "item": [
+        {
+          "name": "Prompt status",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/login/prompt",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{id}}\",\n  \"secret\": \"ChangeMe-1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Polled by the sign-in screen while it waits for the owner to enter the number. No sign-in needed."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Logout",
+      "item": [
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/logout",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"token\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "No sign-in needed."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Refresh",
+      "item": [
+        {
+          "name": "Refresh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/refresh",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"token\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "No sign-in needed."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Internal",
+      "item": [
+        {
+          "name": "Internal by roles",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Internal-Api-Key",
+                "value": "{{internalApiKey}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/internal/users/by-roles?roles=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "internal",
+                "users",
+                "by-roles"
+              ],
+              "query": [
+                {
+                  "key": "roles",
+                  "value": "",
+                  "disabled": false
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "For the wallet's staff clean-up: everyone who holds one of these roles. Service to service call. Send the internal API key."
+          }
+        },
+        {
+          "name": "Internal validate email",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Internal-Api-Key",
+                "value": "{{internalApiKey}}"
+              }
+            ],
+            "url": "{{baseUrl}}/internal/users/validate-email/{{email}}",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "For the wallet, before it accepts a paybill payment: whether this email belongs to a live, verified account. Service to service call. Send the internal API key."
+          }
+        },
+        {
+          "name": "Internal details",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Internal-Api-Key",
+                "value": "{{internalApiKey}}"
+              }
+            ],
+            "url": "{{baseUrl}}/internal/users/{{email}}/details",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "For the wallet, which is keyed by email: a person's name parts and state. Service to service call. Send the internal API key."
+          }
+        },
+        {
+          "name": "Internal contact",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Internal-Api-Key",
+                "value": "{{internalApiKey}}"
+              }
+            ],
+            "url": "{{baseUrl}}/internal/users/{{userId}}/contact",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "For the wallet only: who owns a wallet, so a customer can pay the paybill with their phone number as the account number. Service to service call. Send the internal API key."
+          }
+        },
+        {
+          "name": "Email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Internal-Api-Key",
+                "value": "{{internalApiKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/internal/notifications/email",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": \"{{userId}}\",\n  \"subject\": \"Example\",\n  \"title\": \"Example\",\n  \"message\": \"Hello from Postman\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Service to service call. Send the internal API key."
+          }
+        },
+        {
+          "name": "List",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Internal-Api-Key",
+                "value": "{{internalApiKey}}"
+              }
+            ],
+            "url": "{{baseUrl}}/internal/erasures",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Service to service call. Send the internal API key."
+          }
+        },
+        {
+          "name": "Nearby",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "X-Internal-Api-Key",
+                "value": "{{internalApiKey}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/internal/people/nearby",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"viewerId\": \"{{viewerId}}\",\n  \"exclude\": [\n    \"string\"\n  ],\n  \"limit\": 0,\n  \"offset\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Service to service call. Send the internal API key."
+          }
+        },
+        {
+          "name": "List",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "X-Internal-Api-Key",
+                "value": "{{internalApiKey}}"
+              }
+            ],
+            "url": "{{baseUrl}}/internal/revocations",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Service to service call. Send the internal API key."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Directory",
+      "item": [
+        {
+          "name": "Follows",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/directory/follows/{{followId}}",
+            "description": ""
+          }
+        },
+        {
+          "name": "Me",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/directory/me",
+            "description": ""
+          }
+        },
+        {
+          "name": "Followers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/directory/me/followers",
+            "description": ""
+          }
+        },
+        {
+          "name": "Following",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/directory/me/following",
+            "description": ""
+          }
+        },
+        {
+          "name": "Search",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/directory/search?query=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "directory",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "query",
+                  "value": "",
+                  "disabled": false
+                }
+              ]
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/directory/users",
+            "description": ""
+          }
+        },
+        {
+          "name": "User",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/directory/users/{{userId}}",
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin kyc",
+      "item": [
+        {
+          "name": "Link",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/kyc/{{userId}}/files/{{kind}}",
+            "description": "Needs the role: COMPLIANCE or ADMIN."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kyc files",
+      "item": [
+        {
+          "name": "Open",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/kyc-files/{{kycfileId}}?exp=1&sig=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "kyc-files",
+                "{{kycfileId}}"
+              ],
+              "query": [
+                {
+                  "key": "exp",
+                  "value": "1",
+                  "disabled": false
+                },
+                {
+                  "key": "sig",
+                  "value": "",
+                  "disabled": false
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "No sign-in needed."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Kyc",
+      "item": [
+        {
+          "name": "Upload",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/kyc/documents",
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "Passkey",
+      "item": [
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/passkey/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{id}}\",\n  \"authenticatorData\": \"string\",\n  \"clientDataJSON\": \"string\",\n  \"signature\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "No sign-in needed."
+          }
+        },
+        {
+          "name": "Login options",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/passkey/options",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "No sign-in needed."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Password",
+      "item": [
+        {
+          "name": "Change",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/password/change",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"currentPassword\": \"ChangeMe-1234\",\n  \"newPassword\": \"ChangeMe-1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Forgot",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/password/forgot",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"channel\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "No sign-in needed."
+          }
+        },
+        {
+          "name": "Reset",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/password/reset",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@example.com\",\n  \"code\": \"123456\",\n  \"newPassword\": \"ChangeMe-1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "No sign-in needed."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Places",
+      "item": [
+        {
+          "name": "Details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/places/details?id={{id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "places",
+                "details"
+              ],
+              "query": [
+                {
+                  "key": "id",
+                  "value": "{{id}}",
+                  "disabled": false
+                },
+                {
+                  "key": "session",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "No sign-in needed."
+          },
+          "response": [
+            {
+              "name": "Example response (shape)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/places/details?id={{id}}"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"id\": \"{{id}}\",\n  \"title\": \"Example\",\n  \"subtitle\": \"string\",\n  \"address1\": \"Moi Avenue\",\n  \"address2\": \"Moi Avenue\",\n  \"city\": \"Nairobi\",\n  \"region\": \"string\",\n  \"postalCode\": \"string\",\n  \"country\": \"KE\",\n  \"lat\": 1,\n  \"lon\": 1\n}"
+            }
+          ]
+        },
+        {
+          "name": "Search",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/places/search?q=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "places",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": false
+                },
+                {
+                  "key": "country",
+                  "value": "KE",
+                  "disabled": true
+                },
+                {
+                  "key": "session",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "No sign-in needed."
+          },
+          "response": [
+            {
+              "name": "Example response (shape)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/places/search?q="
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"source\": \"string\",\n  \"attribution\": \"string\",\n  \"items\": [\n    {\n      \"id\": \"{{id}}\",\n      \"title\": \"Example\",\n      \"subtitle\": \"string\",\n      \"address1\": \"Moi Avenue\",\n      \"address2\": \"Moi Avenue\",\n      \"city\": \"Nairobi\",\n      \"region\": \"string\",\n      \"postalCode\": \"string\",\n      \"country\": \"KE\",\n      \"lat\": 1,\n      \"lon\": 1\n    }\n  ]\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Admin privacy",
+      "item": [
+        {
+          "name": "Run now",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/privacy/run",
+            "description": "Needs the role: ADMIN."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Privacy",
+      "item": [
+        {
+          "name": "Cancel",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/privacy/deletion",
+            "description": ""
+          }
+        },
+        {
+          "name": "Request",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/privacy/deletion",
+            "description": ""
+          }
+        },
+        {
+          "name": "Export",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/privacy/export",
+            "description": ""
+          }
+        }
+      ]
+    },
+    {
+      "name": "People",
+      "item": [
+        {
+          "name": "Person",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/people/{{peopleId}}",
+            "description": "What anyone signed in may see of one person: the username, and each part they have not hidden."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Visibility",
+      "item": [
+        {
+          "name": "Mine",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/visibility",
+            "description": "Which parts of my profile other people can see."
+          }
+        },
+        {
+          "name": "Change",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/visibility",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Switch parts on or off."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin audit",
+      "item": [
+        {
+          "name": "Audit log",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/audit",
+            "description": "Needs the role: ADMIN."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Social",
+      "item": [
+        {
+          "name": "Finish",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/social/finish",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"verifier\": \"{{verifier}}\",\n  \"ticket\": \"{{ticket}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "No sign-in needed."
+          }
+        },
+        {
+          "name": "List",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/auth/social/providers",
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "No sign-in needed."
+          }
+        },
+        {
+          "name": "Start",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/social/{{provider}}/start?challenge={{challenge}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "social",
+                "{{provider}}",
+                "start"
+              ],
+              "query": [
+                {
+                  "key": "challenge",
+                  "value": "{{challenge}}",
+                  "disabled": false
+                },
+                {
+                  "key": "returnTo",
+                  "value": "http://localhost:9101/console/",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "No sign-in needed."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin settings",
+      "item": [
+        {
+          "name": "Settings",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/settings",
+            "description": "Needs the role: ADMIN."
+          }
+        },
+        {
+          "name": "Reset setting",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/settings/{{key}}",
+            "description": "Needs the role: ADMIN."
+          }
+        },
+        {
+          "name": "Setting",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/settings/{{key}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"value\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs the role: ADMIN."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin sponsors",
+      "item": [
+        {
+          "name": "Sponsor queue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/sponsors",
+            "description": "Needs the role: COMPLIANCE or ADMIN."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin stats",
+      "item": [
+        {
+          "name": "Stats",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/stats",
+            "description": "Needs the role: ADMIN."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin users",
+      "item": [
+        {
+          "name": "List",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/users?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "users"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "role",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "page",
+                  "value": "0",
+                  "disabled": true
+                },
+                {
+                  "key": "size",
+                  "value": "25",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Needs the role: ADMIN."
+          }
+        },
+        {
+          "name": "Create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/users",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Jane\",\n  \"lastName\": \"Wanjiru\",\n  \"email\": \"user@example.com\",\n  \"phone\": \"254712345678\",\n  \"country\": \"KE\",\n  \"role\": \"string\",\n  \"password\": \"ChangeMe-1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs the role: ADMIN."
+          }
+        },
+        {
+          "name": "Delete",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/users/{{userId}}",
+            "description": "Needs the role: ADMIN."
+          }
+        },
+        {
+          "name": "One",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/users/{{userId}}",
+            "description": "Needs the role: ADMIN."
+          }
+        },
+        {
+          "name": "Edit",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/users/{{userId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"firstName\": \"Jane\",\n  \"middleName\": \"string\",\n  \"lastName\": \"Wanjiru\",\n  \"email\": \"user@example.com\",\n  \"phone\": \"254712345678\",\n  \"country\": \"KE\",\n  \"address1\": \"Moi Avenue\",\n  \"address2\": \"Moi Avenue\",\n  \"city\": \"Nairobi\",\n  \"region\": \"string\",\n  \"postalCode\": \"string\",\n  \"dateOfBirth\": \"1995-04-12\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs the role: ADMIN."
+          }
+        },
+        {
+          "name": "Reset two factor",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/users/{{userId}}/2fa",
+            "description": "Needs the role: ADMIN."
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/users/{{userId}}/logout",
+            "description": "Needs the role: ADMIN."
+          }
+        },
+        {
+          "name": "Otp channel",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/users/{{userId}}/otp-channel",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"channel\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs the role: ADMIN."
+          }
+        },
+        {
+          "name": "Password",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/users/{{userId}}/password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"password\": \"ChangeMe-1234\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs the role: ADMIN."
+          }
+        },
+        {
+          "name": "Password reset",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/users/{{userId}}/password-reset",
+            "description": "Needs the role: ADMIN."
+          }
+        },
+        {
+          "name": "Role",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/users/{{userId}}/role",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"role\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs the role: ADMIN."
+          }
+        },
+        {
+          "name": "Status",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/users/{{userId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"string\",\n  \"reason\": \"Hello from Postman\",\n  \"days\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs the role: ADMIN."
+          }
+        },
+        {
+          "name": "Verification",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/users/{{userId}}/verification",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"kycStatus\": \"string\",\n  \"sponsorStatus\": \"string\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs the role: ADMIN."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Admin storage settings",
+      "item": [
+        {
+          "name": "View",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/storage-settings",
+            "description": "Needs the role: ADMIN."
+          },
+          "response": [
+            {
+              "name": "Example response (shape)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/admin/storage-settings"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"allowedRoots\": [\n    \"string\"\n  ],\n  \"attachments\": {\n    \"source\": \"string\",\n    \"mode\": \"string\",\n    \"root\": \"string\",\n    \"networkMountPath\": \"string\",\n    \"networkDirectory\": \"string\",\n    \"networkRequireMount\": false,\n    \"location\": \"string\",\n    \"ready\": false,\n    \"problem\": \"string\",\n    \"freeMb\": 1,\n    \"env\": {\n      \"mode\": \"string\",\n      \"root\": \"string\",\n      \"networkMountPath\": \"string\",\n      \"networkDirectory\": \"string\",\n      \"networkRequireMount\": false\n    }\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Reset",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/admin/storage-settings/attachments",
+            "description": "Needs the role: ADMIN."
+          },
+          "response": [
+            {
+              "name": "Example response (shape)",
+              "originalRequest": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/admin/storage-settings/attachments"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"allowedRoots\": [\n    \"string\"\n  ],\n  \"attachments\": {\n    \"source\": \"string\",\n    \"mode\": \"string\",\n    \"root\": \"string\",\n    \"networkMountPath\": \"string\",\n    \"networkDirectory\": \"string\",\n    \"networkRequireMount\": false,\n    \"location\": \"string\",\n    \"ready\": false,\n    \"problem\": \"string\",\n    \"freeMb\": 1,\n    \"env\": {\n      \"mode\": \"string\",\n      \"root\": \"string\",\n      \"networkMountPath\": \"string\",\n      \"networkDirectory\": \"string\",\n      \"networkRequireMount\": false\n    }\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Save",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/storage-settings/attachments",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Needs the role: ADMIN."
+          },
+          "response": [
+            {
+              "name": "Example response (shape)",
+              "originalRequest": {
+                "method": "PUT",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/admin/storage-settings/attachments"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"allowedRoots\": [\n    \"string\"\n  ],\n  \"attachments\": {\n    \"source\": \"string\",\n    \"mode\": \"string\",\n    \"root\": \"string\",\n    \"networkMountPath\": \"string\",\n    \"networkDirectory\": \"string\",\n    \"networkRequireMount\": false,\n    \"location\": \"string\",\n    \"ready\": false,\n    \"problem\": \"string\",\n    \"freeMb\": 1,\n    \"env\": {\n      \"mode\": \"string\",\n      \"root\": \"string\",\n      \"networkMountPath\": \"string\",\n      \"networkDirectory\": \"string\",\n      \"networkRequireMount\": false\n    }\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Check",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/storage-settings/attachments/check",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Tries the settings without saving them. Needs the role: ADMIN."
+          },
+          "response": [
+            {
+              "name": "Example response (shape)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/admin/storage-settings/attachments/check"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"ok\": false,\n  \"problem\": \"string\",\n  \"location\": \"string\",\n  \"freeMb\": 1\n}"
+            }
+          ]
+        },
+        {
+          "name": "Browse",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/admin/storage-settings/browse?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "admin",
+                "storage-settings",
+                "browse"
+              ],
+              "query": [
+                {
+                  "key": "path",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "The folders inside path. Needs the role: ADMIN."
+          },
+          "response": [
+            {
+              "name": "Example response (shape)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/admin/storage-settings/browse?"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"path\": \"string\",\n  \"parent\": \"string\",\n  \"top\": false,\n  \"exists\": false,\n  \"canCreate\": false,\n  \"writable\": false,\n  \"freeMb\": 1,\n  \"truncated\": false,\n  \"folders\": [\n    {\n      \"name\": \"Jane Wanjiru\",\n      \"path\": \"string\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Create folder",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/admin/storage-settings/folders",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Makes a folder from the picker and returns it, ready to open. Needs the role: ADMIN."
+          },
+          "response": [
+            {
+              "name": "Example response (shape)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/admin/storage-settings/folders"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "body": "{\n  \"path\": \"string\",\n  \"parent\": \"string\",\n  \"top\": false,\n  \"exists\": false,\n  \"canCreate\": false,\n  \"writable\": false,\n  \"freeMb\": 1,\n  \"truncated\": false,\n  \"folders\": [\n    {\n      \"name\": \"Jane Wanjiru\",\n      \"path\": \"string\"\n    }\n  ]\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Username",
+      "item": [
+        {
+          "name": "Change",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/auth/username",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"jane\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        {
+          "name": "Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/username/check?",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "username",
+                "check"
+              ],
+              "query": [
+                {
+                  "key": "name",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Is this name allowed and free?"
+          }
+        }
+      ]
     }
   ]
 }
