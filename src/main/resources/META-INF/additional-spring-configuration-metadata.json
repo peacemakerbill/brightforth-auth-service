@@ -179,16 +179,6 @@
       "description": "OAuth client secret for github."
     },
     {
-      "name": "social.x.client-id",
-      "type": "java.lang.String",
-      "description": "OAuth 2.0 client ID of the X app. Empty hides the button."
-    },
-    {
-      "name": "social.x.client-secret",
-      "type": "java.lang.String",
-      "description": "OAuth 2.0 client secret of the X app."
-    },
-    {
       "name": "passkey.rp-id",
       "type": "java.lang.String",
       "description": "WebAuthn relying party ID: the site's domain without scheme or port.",
