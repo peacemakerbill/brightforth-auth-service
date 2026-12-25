@@ -133,7 +133,7 @@ public final class Mailer {
         helper.setFrom(from.contains("<") ? new InternetAddress(from) : new InternetAddress(from, "Brightforth", "UTF-8"));
         helper.setTo(to);
         helper.setSubject(subject);
-        String hosted = System.getenv("EMAIL_LOGO_URL");
+        String hosted = EnvFile.get("EMAIL_LOGO_URL");
         boolean linked = hosted != null && !hosted.isBlank();
         helper.setText(mail.text(), linked ? mail.html().replace("cid:brightforth-logo", hosted.strip()) : mail.html());
         if (!linked && LOGO != null) {

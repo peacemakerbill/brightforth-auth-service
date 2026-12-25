@@ -34,7 +34,7 @@ public final class Passwords {
 
     /** Asks Have I Been Pwned, sending only the first five characters of a hash. If it cannot be reached, the password is allowed. */
     private static boolean leaked(String password) {
-        if ("false".equalsIgnoreCase(System.getenv("PASSWORD_CHECK_LEAKED"))) return false;
+        if ("false".equalsIgnoreCase(EnvFile.get("PASSWORD_CHECK_LEAKED"))) return false;
         try {
             String h = HexFormat.of().withUpperCase().formatHex(MessageDigest.getInstance("SHA-1").digest(password.getBytes(StandardCharsets.UTF_8)));
             HttpResponse<String> r = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2)).build()

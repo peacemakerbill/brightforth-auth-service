@@ -84,7 +84,7 @@ public final class Emails {
     }
 
     private static String support() {
-        String configured = System.getenv("SUPPORT_EMAIL");
+        String configured = EnvFile.get("SUPPORT_EMAIL");
         return configured == null || configured.isBlank() ? "support@brightforth.com" : configured.strip();
     }
 }
