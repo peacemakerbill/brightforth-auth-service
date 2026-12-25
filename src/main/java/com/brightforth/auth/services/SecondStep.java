@@ -21,7 +21,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
-/** The step after the password: an authenticator code if they set one up, otherwise a one-time code if asked for. */
+/**
+ * The step after the password: an authenticator code if they use the app, otherwise a one-time code. Staff always have a second step,
+ * and staff without an authenticator app get their code by email. The server decides this, never the app that asks.
+ */
 @Component
 public class SecondStep {
     private final MongoTemplate mongo;
@@ -32,8 +35,24 @@ public class SecondStep {
         this.mongo = mongo; this.settings = settings; this.otp = otp;
     }
 
+    /** Staff have powers over other people's accounts and money: any role other than a plain account or a sponsor. */
+    public static boolean staff(String role) {
+        return !"USER".equals(role) && !"SPONSOR".equals(role);
+    }
+
     public boolean required(User u) {
-        return u.totpEnabled || u.loginCode || settings.on("login.code.required");
+        return u.totpEnabled || u.loginCode || settings.on("login.code.required")
+                || (staff(u.role) && settings.on("staff.2fa.required"));
+    }
+
+    /** Staff without an authenticator app always get their code by email, whatever channel they picked for themselves. */
+    private static boolean emailOnly(User u) {
+        return staff(u.role) && !u.totpEnabled;
+    }
+
+    /** Whether this person is offered an authenticator app: they already use one, or the platform lets new ones be set up. */
+    public boolean authenticatorAvailable(User u) {
+        return u.totpEnabled || settings.on("security.authenticator.new");
     }
 
     /**
@@ -48,7 +67,7 @@ public class SecondStep {
             if (!authenticator(u, code.trim())) throw wrong();
         } else {
             if (blank) {
-                String channel = otp.send(u, "login", otp.channel(u));
+                String channel = otp.send(u, "login", emailOnly(u) ? "EMAIL" : otp.channel(u));
                 throw need(u, "otp", "Enter the code we sent to your " + ("SMS".equals(channel) ? "phone" : "email"), Map.of());
             }
             if (!otp.redeem(u, "login", code.trim(), null)) throw wrong();
@@ -79,8 +98,7 @@ public class SecondStep {
         boolean any = mongo.exists(Query.query(Criteria.where("userId").is(u.id)), "known_devices");
         mongo.upsert(Query.query(Criteria.where("_id").is(id)), Update.update("userId", u.id), "known_devices");
         if (any && settings.on("alerts.new-device")) {
-            otp.notice(u, "New sign-in to your Brightforth account", "Your account was just used from a new device.\n\nDevice: " + agent
-                    + "\nAddress: " + ip + "\n\nIf this was not you, change your password and sign that device out from Profile, Security.");
+            otp.signInAlert(u, agent, ip);
         }
     }
 
@@ -93,15 +111,6 @@ public class SecondStep {
         String h = hash(code);
         return mongo.updateFirst(Query.query(Criteria.where("_id").is(u.id).and("backupCodes").is(h)),
                 new Update().pull("backupCodes", h), User.class).getModifiedCount() == 1;
-    }
-
-    public boolean setupRequired(User u) {
-        return !"USER".equals(u.role) && !"SPONSOR".equals(u.role) && !u.totpEnabled && settings.on("staff.2fa.required");
-    }
-
-    /** Staff powers are withheld until two-factor is on. */
-    public String effectiveRole(User u) {
-        return setupRequired(u) ? "USER" : u.role;
     }
 
     public static String hash(String code) {

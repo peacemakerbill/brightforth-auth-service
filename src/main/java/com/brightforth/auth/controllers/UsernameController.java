@@ -70,7 +70,7 @@ public class UsernameController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "That username is taken");
         }
         audit.record(u.id, "username.change", u.id, http.getRemoteAddr());
-        otp.notice(u, "Your username was changed", "Your Brightforth username is now @" + wanted
+        otp.alert(u, "Your username was changed", "Your Brightforth username is now @" + wanted
                 + ". You can sign in with it or with your email address. If this was not you, change your password now.");
         return auth.view(load(me));
     }

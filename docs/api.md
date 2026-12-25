@@ -1,6 +1,6 @@
 # Auth Service: all routes
 
-99 routes, read from the controllers of this service. The same list is in the Postman collection in [`postman/`](../postman/) and, with a request form for each route, in the **All endpoints** tab of the console at `http://localhost:9101/console`.
+100 routes, read from the controllers of this service. The same list is in the Postman collection in [`postman/`](../postman/) and, with a request form for each route, in the **All endpoints** tab of the console at `http://localhost:9101/console`.
 
 How to read the tables:
 
@@ -29,6 +29,7 @@ How to read the tables:
 - [Login](#login) (2)
 - [Logout](#logout) (1)
 - [Me](#me) (2)
+- [Open](#open) (1)
 - [Passkey](#passkey) (2)
 - [Password](#password) (3)
 - [People](#people) (1)
@@ -195,6 +196,12 @@ How to read the tables:
 |---|---|---|---|---|
 | `GET` | `/api/v1/auth/me` | signed in | Me. |  |
 | `PUT` | `/api/v1/auth/me` | signed in | Update. | `firstName`, `middleName`, `lastName`, `phone`, `country`, `address1`, `address2`, `city`, `region`, `postalCode`, `dateOfBirth` |
+
+## Open
+
+| Method | Path | Access | What it does | Body |
+|---|---|---|---|---|
+| `GET` | `/api/v1/auth/open` | public | Open. With for=secure the page also says what to do once the app is open. Query `for` (optional). |  |
 
 ## Passkey
 

@@ -85,7 +85,7 @@ public class AccountSecurityController {
         }
         if (p.loginCode() != null) up.set("loginCode", p.loginCode());
         if (!up.getUpdateObject().isEmpty()) set(u, up);
-        if (turningOff) otp.notice(u, "OTP at sign-in was turned off", "Signing in to your Brightforth account with your password no longer asks for a one-time code. If this was not you, change your password now.");
+        if (turningOff) otp.alert(u, "OTP at sign-in was turned off", "Signing in to your Brightforth account with your password no longer asks for a one-time code. If this was not you, change your password now.");
         return Map.of("message", "Saved");
     }
 
@@ -93,6 +93,7 @@ public class AccountSecurityController {
     public Map<String, String> setup(Principal me) {
         User u = load(me);
         if (u.totpEnabled) throw new ResponseStatusException(HttpStatus.CONFLICT, "Two-factor is already on");
+        if (!secondStep.authenticatorAvailable(u)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Codes are sent to your email. Authenticator apps are not offered");
         String secret = Totp.newSecret();
         set(u, new Update().set("totpPending", secret));
         String uri = "otpauth://totp/Brightforth:" + URLEncoder.encode(u.email, StandardCharsets.UTF_8) + "?secret=" + secret + "&issuer=Brightforth";
@@ -103,6 +104,7 @@ public class AccountSecurityController {
     public Map<String, Object> enable(Principal me, @RequestBody Code body, HttpServletRequest http) {
         User u = load(me);
         Runnable ok = limited(u, http);
+        if (!secondStep.authenticatorAvailable(u)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Codes are sent to your email. Authenticator apps are not offered");
         if (u.totpEnabled || u.totpPending == null) throw new ResponseStatusException(HttpStatus.CONFLICT, "Start the setup first");
         long step = Totp.match(u.totpPending, body.code(), System.currentTimeMillis() / 1000, 0);
         if (step < 0) throw bad("That code is wrong. Check the time on your phone and try again");
@@ -118,7 +120,7 @@ public class AccountSecurityController {
         set(u, new Update().set("totpSecret", u.totpPending).set("totpEnabled", true).set("totpLastStep", step)
                 .set("backupCodes", hashed).unset("totpPending"));
         audit.record(u.id, "2fa.enable", u.id, http.getRemoteAddr());
-        otp.notice(u, "An authenticator app was added", "An authenticator app was just set up on your Brightforth account. If this was not you, change your password now.");
+        otp.alert(u, "An authenticator app was added", "An authenticator app was just set up on your Brightforth account. If this was not you, change your password now.");
         return Map.of("backupCodes", plain);
     }
 
@@ -131,7 +133,7 @@ public class AccountSecurityController {
         ok.run();
         set(u, new Update().set("totpEnabled", false).unset("totpSecret").unset("backupCodes"));
         audit.record(u.id, "2fa.disable", u.id, http.getRemoteAddr());
-        otp.notice(u, "Your authenticator app was removed", "Two-factor sign-in was just turned off on your Brightforth account. If this was not you, change your password now.");
+        otp.alert(u, "Your authenticator app was removed", "Two-factor sign-in was just turned off on your Brightforth account. If this was not you, change your password now.");
         return Map.of("message", "Two-factor is off");
     }
 
@@ -161,7 +163,7 @@ public class AccountSecurityController {
         if (body.code() == null || !otp.redeem(to(u, email), "email-change", body.code().trim(), email)) throw bad("That code is wrong or has expired");
         set(u, new Update().set("email", email).set("emailVerified", true));
         audit.record(u.id, "email.change", u.id, http.getRemoteAddr());
-        otp.notice(u, "Your Brightforth email address was changed", "The email on your Brightforth account was changed to " + email + ". If this was not you, contact support now.");
+        otp.alert(u, "Your Brightforth email address was changed", "The email on your Brightforth account was changed to " + email + ". If this was not you, contact support now.");
         return Map.of("message", "Your email address is now " + email);
     }
 

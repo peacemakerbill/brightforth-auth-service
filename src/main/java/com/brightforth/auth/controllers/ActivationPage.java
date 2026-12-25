@@ -56,11 +56,11 @@ final class ActivationPage {
         return b.append('"').toString();
     }
 
-    private static String html(String s) {
+    static String html(String s) {
         return (s == null ? "" : s).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     }
 
-    private static String image(String path) {
+    static String image(String path) {
         return "data:image/png;base64," + Base64.getEncoder().encodeToString(bytes(path));
     }
 

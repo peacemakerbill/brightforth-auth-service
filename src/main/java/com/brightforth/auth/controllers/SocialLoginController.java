@@ -170,8 +170,8 @@ public class SocialLoginController {
             }
         }
         AuthController.requireActive(u);
-        // Social sign-in asks for no code, except from staff who use an authenticator app.
-        if (u.totpEnabled && !"USER".equals(u.role) && !"SPONSOR".equals(u.role)) {
+        // Social sign-in asks for no code, except from staff: the authenticator app code if they use it, otherwise a code sent by email.
+        if (SecondStep.staff(u.role) && secondStep.required(u)) {
             secondStep.check(u, req.details() == null ? null : req.details().get("code"), "totp");
         }
         if (mongo.remove(Query.query(Criteria.where("_id").is(flow.get("_id"))), COLLECTION).getDeletedCount() != 1) throw bad("Start the sign-in again");

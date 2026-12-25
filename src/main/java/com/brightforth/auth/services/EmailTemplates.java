@@ -31,6 +31,11 @@ final class EmailTemplates {
         return expand(load("layout.html"), with(values, "bodyHtml", inner));
     }
 
+    /** A piece of an email, such as the button at the end, built from its own file. */
+    static String fragment(String file, Map<String, String> values) {
+        return expand(load(file), values);
+    }
+
     private static Map<String, String> with(Map<String, String> values, String key, String value) {
         Map<String, String> copy = new HashMap<>(values);
         copy.put(key, value);

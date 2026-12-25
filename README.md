@@ -28,7 +28,8 @@ Java 21, Spring Boot 4.2, MongoDB. Runs on port `9101`.
 <img src="docs/assets/flow.svg" width="100%" alt="How the Auth Service works">
 
 - Sign in with email or username, Google, Facebook, GitHub or a passkey
-- Second factor by one-time code, authenticator app or a number-matching prompt on another device
+- Second factor by a one-time code sent by email, an authenticator app for accounts that already use one, or a number-matching prompt on another device
+- Every email ends in a button that opens the app, and falls back to the website only when there is no app. Security alerts say Secure my account
 - Password reset by email or SMS, email change, session and security activity
 - KYC document review and sponsor applications
 - Roles: `USER`, `SPONSOR`, `MODERATOR`, `COMPLIANCE`, `FINANCE`, `ADMIN`
@@ -50,7 +51,11 @@ An account cannot sign in until its email or phone has been activated. The activ
 
 <img src="docs/assets/seq-login.svg" width="100%" alt="Sequence: sign in with a second step">
 
-The second step is chosen by the person. When it is on, the first request is answered with `428 Precondition Required` and the list of methods that are allowed: `totp` (an authenticator app) comes first when it is enabled, otherwise `otp` (a code by email or SMS). The app then repeats the request with the code.
+The second step is chosen by the person, except for staff: every role other than a plain account or a sponsor always has one (the setting *Staff need a second step to sign in*, on by default). When it is on, the first request is answered with `428 Precondition Required` and the list of methods that are allowed: `totp` (an authenticator app) comes first when it is enabled, otherwise `otp`. Staff without an authenticator app get their code by email, whatever channel they picked. The app then repeats the request with the code.
+
+**Authenticator apps.** The server decides who is offered one, never the app. An account sees the option only when it already uses an authenticator app, or when the setting *Let accounts without one set up an authenticator app* is on (off by default). With it off, `POST /api/v1/auth/security/2fa/setup` answers 403. `GET /api/v1/auth/me` returns `authenticatorAvailable` for the app to read.
+
+**Buttons in emails.** Each email ends in a button to `GET /api/v1/auth/open`, which tries the app first (`brightforth://`, or an Android intent) and moves to `APP_WEB_URL` only when no app took over. Security alerts for a new sign-in, a changed password, email or username, and a changed second step use `?for=secure`: the button reads Secure my account and the page lists what to do once the app is open. The sign-in alert shows the device, address and time.
 
 **Sign-in limits.** Failed attempts are counted, and a person who goes over a limit has to wait.
 
@@ -219,7 +224,7 @@ Settings are read from environment variables, or from `.env` in the project root
 | `SMS_API_KEY` | no |  | Africa's Talking API key |
 | `SMS_USERNAME` | no | `sandbox` | Africa's Talking username |
 | `SMS_SENDER_ID` | no |  | Approved sender ID |
-| `AUTH_PUBLIC_URL` | production | `http://localhost:9101` | Public address of this service, used in OAuth callbacks |
+| `AUTH_PUBLIC_URL` | production | `http://localhost:9101` | Public address of this service, used in OAuth callbacks and in the buttons of emails. It must be reachable from a phone for the buttons to work |
 | `SOCIAL_<PROVIDER>_CLIENT_ID` | no |  | For `GOOGLE`, `FACEBOOK`, `GITHUB`. A provider appears once configured |
 | `SOCIAL_<PROVIDER>_CLIENT_SECRET` | no |  | For `GOOGLE`, `FACEBOOK`, `GITHUB` |
 | `SOCIAL_TEST_BASE` | no |  | Base address of a stand-in provider, used by the tests. Leave empty |

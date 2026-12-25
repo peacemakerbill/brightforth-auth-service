@@ -88,9 +88,24 @@ public class Otp {
         deliver("SMS", phone, "", "Your Brightforth password reset code is " + code + ". It works for 15 minutes. Do not share it.", code);
     }
 
-    /** A message without a code, such as a security alert. */
+    /** A message without a code that needs no action, such as a changed username. */
     public void notice(User u, String subject, String text) {
         if (u.email != null) deliver("EMAIL", u.email, subject, text, null);
+    }
+
+    /** A security alert. Its button, Secure my account, takes the person to the app. */
+    public void alert(User u, String subject, String text) {
+        if (u.email != null) deliverMail(u.email, subject, Emails.alert(subject, text));
+    }
+
+    /** The alert for a sign-in from a device the account has not been used from before: what device, from where, and when. */
+    public void signInAlert(User u, String agent, String address) {
+        if (u.email != null) deliverMail(u.email, "New sign-in to your Brightforth account", Emails.signIn(agent, address, Instant.now()));
+    }
+
+    private void deliverMail(String dest, String subject, Emails.Mail mail) {
+        if (mailer.configured()) mailer.send(dest, subject, mail);
+        else System.out.println("NOTICE for " + dest + ": " + subject);
     }
 
     private void deliver(String channel, String dest, String subject, String text, String code) {

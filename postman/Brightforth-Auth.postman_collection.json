@@ -1218,6 +1218,41 @@
       ]
     },
     {
+      "name": "Open",
+      "item": [
+        {
+          "name": "Open",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/open?for=",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "open"
+              ],
+              "query": [
+                {
+                  "key": "for",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "With for=secure the page also says what to do once the app is open. No sign-in needed."
+          }
+        }
+      ]
+    },
+    {
       "name": "Passkey",
       "item": [
         {

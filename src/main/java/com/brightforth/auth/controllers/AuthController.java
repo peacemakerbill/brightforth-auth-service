@@ -506,7 +506,7 @@ public class AuthController {
         v.put("emailVerified", u.emailVerified); v.put("phoneVerified", u.phoneVerified);
         v.put("activationRequired", activation.pending(u));
         v.put("otpChannel", u.otpChannel); v.put("loginCode", u.loginCode);
-        v.put("totpEnabled", u.totpEnabled); v.put("mfaSetupRequired", secondStep.setupRequired(u));
+        v.put("totpEnabled", u.totpEnabled); v.put("authenticatorAvailable", secondStep.authenticatorAvailable(u));
         v.put("role", u.role); v.put("kycStatus", u.kycStatus); v.put("sponsorStatus", u.sponsorStatus);
         return v;
     }
@@ -519,7 +519,7 @@ public class AuthController {
         var builder = Jwts.builder();
         builder.claim("sid", refreshToken.split("\\.")[0]);
         if (activation.pending(u)) builder.claim("unactivated", true);
-        String token = builder.subject(u.id).claim("role", secondStep.effectiveRole(u)).issuedAt(new Date())
+        String token = builder.subject(u.id).claim("role", u.role).issuedAt(new Date())
                 .expiration(Date.from(Instant.now().plus(Duration.ofMinutes(15)))).signWith(jwtKey, Jwts.SIG.RS256).compact();
         return Map.of("token", token, "refreshToken", refreshToken, "expiresIn", 900, "user", view(u));
     }

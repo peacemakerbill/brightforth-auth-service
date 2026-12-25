@@ -27,7 +27,8 @@ public class Settings {
         d.add(new Def("sponsors.enabled", "boolean", "People can apply to become sponsors", true, List.of()));
         d.add(new Def("otp.default-channel", "choice", "Send one-time codes by", "EMAIL", List.of("EMAIL", "SMS")));
         d.add(new Def("login.code.required", "boolean", "Everyone needs a one-time code when signing in with a password", false, List.of()));
-        d.add(new Def("staff.2fa.required", "boolean", "Staff must use an authenticator app", true, List.of()));
+        d.add(new Def("staff.2fa.required", "boolean", "Staff need a second step to sign in: their authenticator app, or a code by email", true, List.of()));
+        d.add(new Def("security.authenticator.new", "boolean", "Let accounts without one set up an authenticator app", false, List.of()));
         d.add(new Def("alerts.new-device", "boolean", "Email people when their account is used from a new device", true, List.of()));
         for (String p : List.of("google", "facebook", "github")) {
             d.add(new Def("social." + p + ".enabled", "boolean", "Show sign in with " + p.substring(0, 1).toUpperCase() + p.substring(1) + " (needs its keys in .env)", true, List.of()));

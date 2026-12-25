@@ -130,6 +130,6 @@ public class PasswordController {
         u.passwordHash = bcrypt.encode(password);
         mongo.updateFirst(Query.query(Criteria.where("_id").is(u.id)), Update.update("passwordHash", u.passwordHash), User.class);
         sessions.endAll(u.id);
-        otp.notice(u, "Your Brightforth password was changed", "The password on your Brightforth account was just changed. If this was not you, reset it now from the sign-in screen.");
+        otp.alert(u, "Your Brightforth password was changed", "The password on your Brightforth account was just changed. If this was not you, reset it now from the sign-in screen.");
     }
 }
