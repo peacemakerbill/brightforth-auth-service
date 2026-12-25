@@ -110,58 +110,6 @@ boot('auth', [
       next.disabled = (state.page + 1) * 25 >= r.total;
       pager.replaceChildren(prev, h('span', {class: 'muted'}, `Page ${state.page + 1}, ${r.total} accounts`), next);
     }
-    // Runs an action. It returns false when the person closed the dialog without going on.
-    const run = fn => async () => {
-      if (await fn() === false) return;
-      toast('Done');
-      await load();
-      attempt(loadStats);
-    };
-    async function view(u) {
-      const v = await send('GET', '/' + u.id);
-      const address = [v.address1, v.address2, v.city, v.region, v.postalCode].filter(Boolean).join(', ');
-      const state2 = (v.status || 'ACTIVE') + (v.statusReason ? ': ' + v.statusReason : '') + (v.suspendedUntil ? ', until ' + stamp(v.suspendedUntil) : '');
-      await dialog(v.name || v.email, {text: 'Account details', ok: 'Close', cancel: null, extra: facts([
-        ['Username', v.username ? '@' + v.username : ''], ['Email', v.email], ['Phone', v.phone], ['Country', v.country], ['Address', address],
-        ['Date of birth', v.dateOfBirth], ['Role', v.role], ['Status', state2], ['Identity', v.kycStatus], ['Sponsor', v.sponsorStatus], ['Account id', v.id]])});
-      return false;
-    }
-    async function edit(u) {
-      const keys = [['firstName', 'First name'], ['middleName', 'Middle name'], ['lastName', 'Last name'], ['email', 'Email'], ['phone', 'Phone'], ['country', 'Country code'],
-        ['address1', 'Address line 1'], ['address2', 'Address line 2'], ['city', 'City'], ['region', 'Region'], ['postalCode', 'Postal code'], ['dateOfBirth', 'Date of birth, like 1998-07-24']];
-      const v = await dialog('Edit ' + u.name, {text: 'Change what is needed. Empty fields stay as they are.', ok: 'Save',
-        extra: h('div', {class: 'grid2'}, keys.map(([name, label]) => field({name, label, value: u[name] ?? ''})))});
-      if (!v) return false;
-      const body = {};
-      for (const [k] of keys) {
-        const x = (v[k] || '').trim();
-        if (x && x !== (u[k] ?? '')) body[k] = k === 'country' ? x.toUpperCase() : x;
-      }
-      if (!Object.keys(body).length) { toast('Nothing changed'); return false; }
-      await send('PUT', '/' + u.id, body);
-    }
-    async function pick(u, title, label, options, current, path, key) {
-      const v = await dialog(title, {fields: [{name: 'choice', label, options, value: current}], ok: 'Save'});
-      if (!v || v.choice === current) return false;
-      await send('PUT', '/' + u.id + path, {[key]: v.choice});
-    }
-    async function setStatus(u, status, label) {
-      const body = {status};
-      if (status !== 'ACTIVE') {
-        const fields = [{name: 'reason', label: 'Reason, shown to the user'}];
-        if (status === 'SUSPENDED') fields.push({name: 'days', label: 'Days (empty means until you lift it)', type: 'number'});
-        const v = await dialog(label + ' ' + u.name, {fields, ok: label});
-        if (!v) return false;
-        body.reason = v.reason.trim();
-        if (status === 'SUSPENDED' && v.days) body.days = parseInt(v.days, 10);
-      }
-      await send('PUT', '/' + u.id + '/status', body);
-    }
-    async function newPassword(u) {
-      const v = await dialog('New password for ' + u.name, {text: 'At least 10 characters. Tell them through a safe channel, or send a reset code instead.', fields: [{name: 'password', label: 'New password', type: 'password'}], ok: 'Set password'});
-      if (!v) return false;
-      await send('PUT', '/' + u.id + '/password', {password: v.password});
-    }
     async function create() {
       const fields = [{name: 'firstName', label: 'First name'}, {name: 'lastName', label: 'Last name'}, {name: 'email', label: 'Email', type: 'email'}, {name: 'phone', label: 'Phone, with country code'},
         {name: 'country', label: 'Country code', value: 'KE'}, {name: 'role', label: 'Role', options: ROLES}, {name: 'password', label: 'Password (empty emails them a code)', type: 'password'}];
@@ -170,29 +118,11 @@ boot('auth', [
       await send('POST', '', {...v, country: (v.country || '').trim().toUpperCase()});
       toast('Created'); await load(); attempt(loadStats);
     }
-    const actions = u => [
-      {text: 'View details', fn: run(() => view(u))},
-      {text: 'Edit details', fn: run(() => edit(u))},
-      {text: 'Change role', fn: run(() => pick(u, 'Role for ' + u.name, 'Role', ROLES, u.role, '/role', 'role'))},
-      '-',
-      ...(u.status === 'ACTIVE' ? [['Suspend', 'SUSPENDED'], ['Ban', 'BANNED'], ['Deactivate', 'DEACTIVATED'], ['Archive', 'ARCHIVED']].map(([t, s]) => ({text: t, fn: run(() => setStatus(u, s, t))}))
-        : [{text: 'Activate', fn: run(() => setStatus(u, 'ACTIVE', 'Activate'))}]),
-      '-',
-      {text: 'Set identity status', fn: run(() => pick(u, 'Identity status', 'Identity status', ['NONE', 'PENDING', 'VERIFIED', 'REJECTED'], u.kycStatus, '/verification', 'kycStatus'))},
-      {text: 'Set sponsor status', fn: run(() => pick(u, 'Sponsor status', 'Sponsor status', ['NONE', 'PENDING', 'APPROVED', 'REJECTED'], u.sponsorStatus, '/verification', 'sponsorStatus'))},
-      '-',
-      {text: 'Set a new password', fn: run(() => newPassword(u))},
-      {text: 'Send a reset code', fn: run(() => send('POST', '/' + u.id + '/password-reset', {}))},
-      {text: 'Sign out everywhere', fn: run(() => send('POST', '/' + u.id + '/logout', {}))},
-      {text: 'Reset two-factor', fn: run(async () => { if (!await sure('Turn off two-factor', `Turn off two-factor for ${u.name}? They can set it up again.`, 'Turn off')) return false; await send('DELETE', '/' + u.id + '/2fa'); })},
-      {text: 'Set code channel', fn: run(() => pick(u, 'Send their codes by', 'Channel', ['EMAIL', 'SMS'], '', '/otp-channel', 'channel'))},
-      '-',
-      {text: 'Delete', danger: true, fn: run(async () => { if (!await sure('Delete ' + u.name, 'Delete this account for good? Their wallet and campaigns are not moved. Ban or archive is usually safer.', 'Delete for good')) return false; await send('DELETE', '/' + u.id); })},
-    ];
+    const reloadAll = async () => { await load(); attempt(loadStats); };
     const row = u => item({avatar: {name: u.name || u.email, profilePictureUrl: u.profilePictureUrl}, title: u.name || u.email,
       badges: [badge(u.role, 'role'), badge(u.status || 'ACTIVE'), u.kycStatus === 'PENDING' ? badge('Identity waiting', 'warn') : null, u.sponsorStatus === 'PENDING' ? badge('Sponsor waiting', 'warn') : null],
       sub: [u.email, u.phone, u.username ? '@' + u.username : ''].filter(Boolean).join('    '),
-      onclick: () => attempt(run(() => view(u))), trailing: menu('Manage', actions(u))});
+      onclick: () => attempt(() => openProfile(u.id, {admin: true, after: reloadAll})), trailing: menu('Manage', userActions(u, reloadAll))});
     attempt(load); attempt(loadStats);
     return [stats, h('div', {class: 'tools'},
       searchBox('Name, email, phone or username', v => { state.q = v; state.page = 0; attempt(load); }),
@@ -256,13 +186,6 @@ boot('auth', [
       trailing: h('div', {class: 'acts'}, ...[true, false].map(ok => btn(ok ? 'Approve' : 'Reject', async () => { await api('auth', 'POST', `/api/v1/admin/sponsors/${encodeURIComponent(u.id)}/decision`, {approve: ok}); refresh(); }, ok ? '' : 'red')))})), 'Search sponsor requests');
   }},
   {title: 'Storage', admin: true, sub: 'Where this service keeps its files. A folder on this machine, or a NAS that is mounted on it.', render: () => storagePanel('auth', '/api/v1/admin/storage-settings')},
-  {title: 'People', sub: 'Find someone by name, username or the start of their email address. Emails that people hide are never shown.', render: () => {
-    const out = h('div', {});
-    return [form('Search', [{name: 'query', label: 'Name, username or email'}], 'Search', async v => {
-      const rows = await api('auth', 'GET', '/api/v1/directory/search?query=' + encodeURIComponent(v.query.trim()));
-      out.replaceChildren(...(rows.length ? rows.map(p => h('div', {class: 'card person'}, avatarEl({name: p.name || p.displayName || p.username, profilePictureUrl: p.profilePictureUrl}, 44),
-        h('div', {}, h('b', {}, p.name || p.displayName || p.username), h('div', {class: 'muted'}, ['@' + (p.username || ''), p.email].filter(Boolean).join('  |  '))))) : [empty('Nobody found.')]));
-    }), out];
-  }},
+  {title: 'People', sub: 'Everyone on Brightforth. Type to filter, follow, and open a profile.', render: peoplePage},
   explorerTab('auth', ENDPOINTS),
 ]);
