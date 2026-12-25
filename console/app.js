@@ -198,7 +198,7 @@ boot('auth', [
       '-',
       {text: 'Delete', danger: true, fn: run(async () => { if (!await sure('Delete ' + u.name, 'Delete this account for good? Their wallet and campaigns are not moved. Ban or archive is usually safer.', 'Delete for good')) return false; await send('DELETE', '/' + u.id); })},
     ];
-    const row = u => item({avatar: {name: u.name || u.email}, title: u.name || u.email,
+    const row = u => item({avatar: {name: u.name || u.email, profilePictureUrl: u.profilePictureUrl}, title: u.name || u.email,
       badges: [badge(u.role, 'role'), badge(u.status || 'ACTIVE'), u.kycStatus === 'PENDING' ? badge('Identity waiting', 'warn') : null, u.sponsorStatus === 'PENDING' ? badge('Sponsor waiting', 'warn') : null],
       sub: [u.email, u.phone, u.username ? '@' + u.username : ''].filter(Boolean).join('    '),
       onclick: () => attempt(run(() => view(u))), trailing: menu('Manage', actions(u))});
@@ -261,7 +261,7 @@ boot('auth', [
   {title: 'Sponsor decisions', admin: true, roles: ['COMPLIANCE'], sub: 'Sponsor applications waiting for a decision.', render: async () => {
     const rows = await api('auth', 'GET', '/api/v1/admin/sponsors');
     if (!rows.length) return empty('Nothing waiting.');
-    return finder(rows.map(u => item({avatar: {name: u.name}, title: u.name, sub: u.email,
+    return finder(rows.map(u => item({avatar: {name: u.name, profilePictureUrl: u.profilePictureUrl}, title: u.name, sub: u.email,
       trailing: h('div', {class: 'acts'}, ...[true, false].map(ok => btn(ok ? 'Approve' : 'Reject', async () => { await api('auth', 'POST', `/api/v1/admin/sponsors/${encodeURIComponent(u.id)}/decision`, {approve: ok}); refresh(); }, ok ? '' : 'red')))})), 'Search sponsor requests');
   }},
   {title: 'Storage', admin: true, sub: 'Where this service keeps its files. A folder on this machine, or a NAS that is mounted on it.', render: () => storagePanel('auth', '/api/v1/admin/storage-settings')},

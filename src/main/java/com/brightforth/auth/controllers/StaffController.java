@@ -5,6 +5,7 @@ import com.brightforth.auth.security.Roles;
 import com.brightforth.auth.services.Audit;
 import com.brightforth.auth.services.Mailer;
 import com.brightforth.auth.services.PasswordResets;
+import com.brightforth.auth.services.Pictures;
 import com.brightforth.auth.services.Sessions;
 import com.brightforth.auth.services.Settings;
 import com.brightforth.auth.utils.Phones;
@@ -63,15 +64,17 @@ public class StaffController {
     private final Audit audit;
     private final PasswordResets resets;
     private final Mailer mailer;
+    private final Pictures pictures;
     private final BCryptPasswordEncoder bcrypt = new BCryptPasswordEncoder(12);
 
-    public StaffController(MongoTemplate mongo, Settings settings,
+    public StaffController(MongoTemplate mongo, Settings settings, Pictures pictures,
                            @Value("${mail.host:}") String mailHost, @Value("${mail.port:587}") int mailPort,
                            @Value("${mail.username:}") String mailUser, @Value("${mail.password:}") String mailPassword,
                            @Value("${mail.from:no-reply@brightforth.local}") String mailFrom,
                            @Value("${mail.log-codes:false}") boolean mailLogCodes) {
         this.mongo = mongo;
         this.settings = settings;
+        this.pictures = pictures;
         this.sessions = new Sessions(mongo);
         this.audit = new Audit(mongo);
         this.resets = new PasswordResets(mongo);
@@ -96,12 +99,15 @@ public class StaffController {
         int p = Math.max(0, page), s = Math.min(100, Math.max(1, size));
         query.with(Sort.by(Sort.Direction.DESC, "_id")).skip((long) p * s).limit(s);
         List<Map<String, Object>> items = mongo.find(query, User.class).stream().map(StaffController::view).toList();
+        pictures.addTo(items);
         return Map.of("items", items, "total", total, "page", p, "size", s);
     }
 
     @GetMapping("/users/{id}")
     public Map<String, Object> one(@PathVariable String id) {
-        return view(load(id));
+        Map<String, Object> v = view(load(id));
+        pictures.addTo(List.of(v));
+        return v;
     }
 
     @GetMapping("/stats")
@@ -287,7 +293,9 @@ public class StaffController {
     @GetMapping("/sponsors")
     public List<Map<String, Object>> sponsorQueue() {
         Query q = Query.query(Criteria.where("sponsorStatus").is("PENDING")).limit(200);
-        return mongo.find(q, User.class).stream().map(StaffController::view).toList();
+        List<Map<String, Object>> rows = mongo.find(q, User.class).stream().map(StaffController::view).toList();
+        pictures.addTo(rows);
+        return rows;
     }
 
     @GetMapping("/settings")
