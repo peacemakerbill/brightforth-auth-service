@@ -1,8 +1,8 @@
 <img src="docs/assets/banner.svg" width="100%" alt="Brightforth Auth Service">
 
-# Brightforth Auth Service
+# <img src="docs/assets/icons/target.svg" width="28" height="28" alt="">&nbsp;Brightforth Auth Service
 
-[![CI](https://github.com/peacemakerbill/brightforth-auth-service/actions/workflows/ci.yml/badge.svg)](https://github.com/peacemakerbill/brightforth-auth-service/actions/workflows/ci.yml)
+[![CI](https://github.com/peacemakerbill/brightforth-auth-service/actions/workflows/ci.yml/badge.svg)](https://github.com/peacemakerbill/brightforth-auth-service/actions/workflows/ci.yml) ![Java 21](https://img.shields.io/badge/Java-21-FF5A36?labelColor=101014) ![Spring Boot 4.2](https://img.shields.io/badge/Spring%20Boot-4.2-1F7A4D?labelColor=101014) ![MongoDB database](https://img.shields.io/badge/MongoDB-database-1F7A4D?labelColor=101014) ![Port 9101](https://img.shields.io/badge/Port-9101-4B4B57?labelColor=101014)
 
 This service owns user accounts. It registers people, signs them in, issues the tokens that every other Brightforth service trusts, and runs identity verification (KYC) and staff administration.
 
@@ -10,7 +10,7 @@ It is the only service that holds the JWT private key. The other five verify tok
 
 Java 21, Spring Boot 4.2, MongoDB. Runs on port `9101`.
 
-## Contents
+## <img src="docs/assets/icons/bolt.svg" width="22" height="22" alt="">&nbsp;Contents
 
 - [What it does](#what-it-does)
 - [How it works](#how-it-works)
@@ -23,7 +23,7 @@ Java 21, Spring Boot 4.2, MongoDB. Runs on port `9101`.
 - [Deployment](#deployment)
 - [Troubleshooting](#troubleshooting)
 
-## What it does
+## <img src="docs/assets/icons/target.svg" width="22" height="22" alt="">&nbsp;What it does
 
 <img src="docs/assets/flow.svg" width="100%" alt="How the Auth Service works">
 
@@ -37,7 +37,7 @@ Java 21, Spring Boot 4.2, MongoDB. Runs on port `9101`.
 
 <img src="docs/assets/divider.svg" width="100%" alt="">
 
-## How it works
+## <img src="docs/assets/icons/map.svg" width="22" height="22" alt="">&nbsp;How it works
 
 Every other service trusts the tokens this one signs, so this is the service to understand first. The diagrams below move on their own and run in a loop. Each step is numbered in the order it happens.
 
@@ -126,7 +126,7 @@ A sponsor application is refused until the identity is `VERIFIED`. Giving someon
 
 Passwords are stored as bcrypt hashes with cost 12 and never leave this service.
 
-## Getting started
+## <img src="docs/assets/icons/rocket.svg" width="22" height="22" alt="">&nbsp;Getting started
 
 To run the whole platform at once, start with the [root repository](https://github.com/peacemakerbill/brightforth). The steps below run this service by itself.
 
@@ -196,7 +196,7 @@ curl http://localhost:9101/health
 
 Then open **http://localhost:9101/console** to try the API from the browser. The same page is also served on its own at **http://localhost:9201** by `./dev.sh start` (Python's `http.server` on the console folder).
 
-## Configuration
+## <img src="docs/assets/icons/sliders.svg" width="22" height="22" alt="">&nbsp;Configuration
 
 Settings are read from environment variables, or from `.env` in the project root. `.env` is git-ignored.
 
@@ -270,7 +270,7 @@ An administrator can also change the folder from the **Storage** tab of the cons
 Identity documents uploaded for KYC are kept here too, in a `kyc` folder, and are only reachable through links that expire after five minutes. Documents uploaded before this was added are still in the database and are still served.
 
 
-## API
+## <img src="docs/assets/icons/route.svg" width="22" height="22" alt="">&nbsp;API
 
 All `/api/v1` endpoints expect `Authorization: Bearer <access token>` unless they are part of signing in. `/internal` endpoints are for other Brightforth services and must not be exposed to the internet.
 
@@ -288,7 +288,7 @@ The endpoints you will use most:
 
 All 99 routes are in [docs/api.md](docs/api.md), with who may call each one and the fields of its request body. Each can also be tried from the **All endpoints** tab of the [console](#the-console-and-postman), and a Postman collection with a request for every route is in [`postman/`](postman/).
 
-## The console and Postman
+## <img src="docs/assets/icons/monitor.svg" width="22" height="22" alt="">&nbsp;The console and Postman
 
 There are two ways to try this service without the app.
 
@@ -314,7 +314,7 @@ The console is a small web page that talks to the service the way the app does. 
 
 Path values such as `{{postId}}` are collection variables too: fill them in from earlier answers. Keep `internalApiKey` in your own copy of the collection and never commit it.
 
-## Project layout
+## <img src="docs/assets/icons/folder.svg" width="22" height="22" alt="">&nbsp;Project layout
 
 ```text
 src/main/java/com/brightforth/auth/
@@ -336,7 +336,7 @@ A package appears only when the service has something to put in it.
 - ID numbers are stored as a keyed hash, never in clear text. Losing every pepper means duplicate-ID detection stops matching old records, so back up `KYC_HASH_PEPPER`.
 - Passwords are hashed with bcrypt at cost 12. Sign-in, reset and code entry are rate limited.
 
-## Testing
+## <img src="docs/assets/icons/flask.svg" width="22" height="22" alt="">&nbsp;Testing
 
 ```bash
 ./mvnw verify
@@ -352,7 +352,7 @@ BRIGHTFORTH_TEST_MONGODB_URI="mongodb://localhost:27017/brightforth_test" ./mvnw
 
 CI starts a MongoDB replica set and sets this variable, so these tests run on every push.
 
-## Deployment
+## <img src="docs/assets/icons/cloud.svg" width="22" height="22" alt="">&nbsp;Deployment
 
 ### Docker
 
@@ -385,7 +385,7 @@ Starting configurations are included. They have not all been exercised against t
 - [ ] MongoDB has authentication enabled and is backed up
 - [ ] `MAIL_LOG_CODES=false` and `SWAGGER_ENABLED=false`
 
-## Troubleshooting
+## <img src="docs/assets/icons/bug.svg" width="22" height="22" alt="">&nbsp;Troubleshooting
 
 | Problem | What to check |
 |---|---|
@@ -396,7 +396,7 @@ Starting configurations are included. They have not all been exercised against t
 | CORS error in the browser | Add the frontend origin to `ALLOWED_ORIGINS` and restart |
 | Port 9101 already in use | Find the process with `lsof -i :9101`, or set `SERVER_PORT` |
 
-## Other repositories
+## <img src="docs/assets/icons/link.svg" width="22" height="22" alt="">&nbsp;Other repositories
 
 | Repository | Contents |
 |---|---|
