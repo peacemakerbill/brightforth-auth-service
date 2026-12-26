@@ -109,7 +109,7 @@ public class Directory {
     @GetMapping(BASE + "/search")
     public List<Map<String, Object>> search(@RequestParam String query) {
         String q = query.trim();
-        if (q.length() < 2 || q.length() > 80) return List.of();
+        if (q.isEmpty() || q.length() > 80) return List.of();
         String like = Pattern.quote(q);
         Criteria byEmail = new Criteria().andOperator(
                 Criteria.where("email").regex("^" + like, "i"), Criteria.where("hidden").ne("email"));
